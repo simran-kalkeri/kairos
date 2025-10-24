@@ -47,4 +47,4 @@ jobs:
 
       # ---------- Docker Build (Optional) ----------
       - name: Build Docker images
-        run: docker-compose build
+        run: docker compose build
