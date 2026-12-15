@@ -1,20 +1,14 @@
-# Use Node.js LTS
-FROM node:20-bullseye
+FROM node:24-slim
 
-# Set working directory
 WORKDIR /app
+ENV NODE_ENV=production
 
-# Copy package files
 COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Install dependencies
-RUN npm install
+COPY src ./src
+COPY scripts ./scripts
 
-# Copy the rest of the backend code
-COPY . .
-
-# Expose port
+USER node
 EXPOSE 5000
-
-# Start server
-CMD ["npm", "run", "dev"]
+CMD ["node", "src/server.js"]

@@ -1,20 +1,14 @@
-# Use Node.js LTS
-FROM node:20-bullseye
-
+# Build the static app. Vite reads VITE_* variables at build time.
+FROM node:24-slim AS build
 WORKDIR /app
-
 COPY package*.json ./
-
-RUN npm install
-
+RUN npm ci
 COPY . .
-
-# Build React app
+ARG VITE_API_URL=http://localhost:5000
+ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-# Install serve to serve production build
-RUN npm install -g serve
-
-EXPOSE 3000
-
-CMD ["serve", "-s", "build", "-l", "3000"]
+# Serve it with nginx.
+FROM nginx:1.29-alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
