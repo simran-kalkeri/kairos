@@ -4,6 +4,7 @@ import BiasChart from '../components/BiasChart.jsx';
 import Notice from '../components/Notice.jsx';
 import ScatterChart from '../components/ScatterChart.jsx';
 import { formatDateTime, formatMinutes, formatMultiplier } from '../format.js';
+import Skeleton from '../components/Skeleton.jsx';
 
 function headline(overall) {
   const m = overall.multiplier;
@@ -27,7 +28,7 @@ export default function InsightsView({ version }) {
         <p className="lede">What Kairos has learned from finished tasks that have both an estimate and logged time.</p>
       </div>
       <Notice error={error} />
-      {!data && !error && <p className="muted">Loading…</p>}
+      {!data && !error && <Skeleton rows={4} label="Loading insights" />}
       {data && data.history.length === 0 && (
         <p className="empty">
           Nothing to learn from yet. Finish a few tasks that have an estimate and logged time, and Kairos will start correcting your estimates.

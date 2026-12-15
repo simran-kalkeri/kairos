@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import Notice from '../components/Notice.jsx';
 import { DAYS } from '../format.js';
+import Skeleton from '../components/Skeleton.jsx';
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -27,7 +28,7 @@ export default function SettingsView({ onChange }) {
       <section className="view">
         <h1>Settings</h1>
         <Notice error={error} />
-        {!error && <p className="muted">Loading…</p>}
+        {!error && <Skeleton rows={4} label="Loading settings" />}
       </section>
     );
   }

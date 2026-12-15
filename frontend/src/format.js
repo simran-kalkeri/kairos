@@ -49,10 +49,27 @@ export function fromInputValue(value) {
 /** Risk level for a probability of missing a deadline. Always shown with its label. */
 export function riskLevel(p) {
   if (p === null || p === undefined) return null;
-  if (p < 0.1) return { key: 'good', label: 'On track', icon: '●' };
-  if (p < 0.4) return { key: 'warning', label: 'Watch', icon: '▲' };
-  if (p < 0.7) return { key: 'serious', label: 'At risk', icon: '◆' };
-  return { key: 'critical', label: 'Likely late', icon: '✕' };
+  if (p < 0.1) return { key: 'good', label: 'On track' };
+  if (p < 0.4) return { key: 'warning', label: 'Watch' };
+  if (p < 0.7) return { key: 'serious', label: 'At risk' };
+  return { key: 'critical', label: 'Likely late' };
+}
+
+/** Minutes after local midnight of an instant, in a timezone. */
+export function minuteOfDay(value, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).formatToParts(new Date(value));
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return get('hour') * 60 + get('minute');
+}
+
+export function parseHHMM(value) {
+  if (value === '24:00') return 1440;
+  const [h, m] = value.split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function formatShortDay(value, timeZone) {
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone }).format(new Date(value));
 }
 
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

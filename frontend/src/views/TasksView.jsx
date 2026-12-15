@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import Notice from '../components/Notice.jsx';
 import TaskCard from '../components/TaskCard.jsx';
 import TaskForm from '../components/TaskForm.jsx';
+import Skeleton from '../components/Skeleton.jsx';
 
 const FILTERS = ['All', 'Open', 'In Progress', 'Done'];
 
@@ -95,7 +96,7 @@ export default function TasksView({ version, onChange }) {
         </label>
       </div>
 
-      {tasks === null && <p className="muted">Loading tasks…</p>}
+      {tasks === null && <Skeleton rows={5} label="Loading tasks" />}
       {tasks !== null && shown.length === 0 && (
         <p className="empty">{all.length ? 'No tasks match these filters.' : 'No tasks yet. Add your first one above.'}</p>
       )}

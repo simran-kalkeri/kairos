@@ -90,6 +90,8 @@ describe('makePlan', () => {
       expect(b.end).toBeGreaterThan(b.start);
     }
     expect(plan.horizon.freeMinutes).toBe(14 * 180);
+    expect(plan.freeIntervals).toHaveLength(14);
+    expect(plan.freeIntervals[0]).toEqual({ start: Date.parse('2026-12-15T12:30:00Z'), end: Date.parse('2026-12-15T15:30:00Z') });
   });
 
   it('reports what slipped since the committed plan', () => {

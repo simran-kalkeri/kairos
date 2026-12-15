@@ -88,6 +88,7 @@ export function makePlan({ tasks, settings, now, runs = 2000, seed = 1 }) {
   return {
     generatedAt: now,
     horizon: { from: now, days: settings.horizonDays, freeMinutes },
+    freeIntervals: intervals,
     model,
     blocks: schedule.blocks,
     maxLatenessMinutes: schedule.maxLatenessMinutes,

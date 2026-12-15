@@ -30,7 +30,7 @@ Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every nu
 ## What it does
 
 - **Learns your pace per kind of work.** Every task has a category (assignment, reading, coding, …), your estimate and the time you actually spent, from a built-in timer or logged by hand. Kairos learns a correction factor for each category: for example, "assignments take you 1.43× your estimate, reading 1.2×".
-- **Plans your week.** It fits all unfinished work into your weekly free-time windows, in your timezone. Prerequisites go first. Then the most urgent deadline goes first, where "urgent" also counts the work waiting on each task.
+- **Plans your week.** It fits all unfinished work into your weekly free-time windows, in your timezone. Prerequisites go first. Then the most urgent deadline goes first, where "urgent" also counts the work waiting on each task. The plan is drawn as a weekly timetable: free time, planned work and deadline flags, with hover linking each task to its blocks.
 - **Warns you about deadlines.** For each task with a deadline, it simulates 2,000 possible weeks using your own variability. It reports the chance of missing the deadline and the time by which the task is done in 9 runs out of 10.
 - **Shows what slipped.** Commit to a plan, and later Kairos lists every task that now finishes later than you committed to, and by how much.
 - **Enforces sensible status rules.** Open → In Progress → Done, with pause and reopen. A task can't be started or finished while something it depends on is unfinished, and dependency cycles are rejected.
@@ -202,7 +202,7 @@ Status codes: `400` for invalid input or a malformed id, `404` for a missing tas
 
 ```bash
 cd backend && npm test    # 31 engine tests + 18 API tests against an in-memory MongoDB
-cd frontend && npm test   # 9 tests: status rules in the UI, creating tasks, error messages
+cd frontend && npm test   # 11 tests: status rules in the UI, creating tasks, error messages, timetable helpers
 ```
 
 CI runs both suites, checks that `npm run evaluate` reproduces the committed results, builds the frontend and builds the Docker images.

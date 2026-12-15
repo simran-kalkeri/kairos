@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinutes, fromInputValue, riskLevel, toInputValue } from '../format.js';
+import { formatMinutes, fromInputValue, minuteOfDay, parseHHMM, riskLevel, toInputValue } from '../format.js';
+import { planDays } from '../components/Timetable.jsx';
 
 describe('format', () => {
   it('formats minutes', () => {
@@ -22,5 +23,25 @@ describe('format', () => {
     expect(toInputValue(iso)).toBe('2026-12-18T21:30');
     expect(fromInputValue('2026-12-18T21:30')).toBe(iso);
     expect(fromInputValue('')).toBeNull();
+  });
+});
+
+describe('timetable helpers', () => {
+  const tz = 'Asia/Kolkata';
+
+  it('reads the minute of the day in the plan timezone', () => {
+    // 12:30 UTC is 18:00 in Kolkata.
+    expect(minuteOfDay(Date.parse('2026-12-15T12:30:00Z'), tz)).toBe(18 * 60);
+    expect(parseHHMM('24:00')).toBe(1440);
+    expect(parseHHMM('09:15')).toBe(555);
+  });
+
+  it('lists each calendar day of the horizon once, starting today', () => {
+    const from = Date.parse('2026-12-15T09:17:00Z'); // 14:47 on 15 Dec in Kolkata
+    const days = planDays(from, 14, tz);
+    expect(days).toHaveLength(14);
+    expect(days[0].key).toBe('2026-12-15');
+    expect(days[13].key).toBe('2026-12-28');
+    expect(new Set(days.map((d) => d.key)).size).toBe(14);
   });
 });
