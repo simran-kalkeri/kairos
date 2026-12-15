@@ -1,2 +1,17 @@
-/.env
-/backend/.env
+# Dependencies
+node_modules/
+
+# Environment files (keep the examples)
+.env
+.env.*
+!.env.example
+
+# Build output and test coverage
+build/
+dist/
+coverage/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
