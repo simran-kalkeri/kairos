@@ -1,25 +1,30 @@
 {
-  "name": "backend",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "jest --detectOpenHandles",
-    "start": "node src/app.js",
-    "dev": "nodemon src/app.js"
+  "name": "kairos-backend",
+  "version": "2.0.0",
+  "description": "Kairos API: learns your estimation bias, plans your week and forecasts deadline risk",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "vitest run",
+    "seed:sample": "node scripts/seed-sample.js",
+    "evaluate": "node scripts/evaluate.js"
+  },
+  "license": "UNLICENSED",
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.3",
-    "express": "^5.1.0",
-    "mongoose": "^8.19.2"
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongoose": "^8.24.14"
   },
   "devDependencies": {
-    "jest": "^30.2.0",
-    "nodemon": "^3.1.10",
-    "supertest": "^7.1.4"
+    "mongodb-memory-server": "^12.0.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }
