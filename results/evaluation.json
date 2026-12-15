@@ -1,0 +1,195 @@
+{
+  "note": "Synthetic data: simulated users, not real people. See backend/scripts/evaluate.js.",
+  "config": {
+    "seed": 2026,
+    "users": 300,
+    "tasksPerUser": 60,
+    "categoriesPerUser": 4,
+    "categoryPool": [
+      "assignment",
+      "reading",
+      "coding",
+      "revision",
+      "admin",
+      "project",
+      "lab"
+    ],
+    "userBias": {
+      "mean": 0.2,
+      "sd": 0.3
+    },
+    "categorySpread": 0.25,
+    "drift": {
+      "mean": -0.1,
+      "sd": 0.1
+    },
+    "noise": {
+      "scale": 0.3,
+      "df": 3
+    },
+    "risk": {
+      "checkpoints": [
+        20,
+        30,
+        40,
+        50
+      ],
+      "tasksPerWeek": 4,
+      "runs": 1000,
+      "dailyFreeHours": 2
+    }
+  },
+  "estimation": {
+    "byHistory": [
+      {
+        "tasksOfHistory": "0-4",
+        "raw": {
+          "n": 1500,
+          "medianAbsLogError": 0.3894,
+          "meanAbsLogError": 0.4919,
+          "within25Percent": 0.3147
+        },
+        "globalMultiplier": {
+          "n": 1500,
+          "medianAbsLogError": 0.3769,
+          "meanAbsLogError": 0.4804,
+          "within25Percent": 0.3167
+        },
+        "kairos": {
+          "n": 1500,
+          "medianAbsLogError": 0.3368,
+          "meanAbsLogError": 0.4386,
+          "within25Percent": 0.3327
+        },
+        "kairosInterval80Coverage": 0.7867
+      },
+      {
+        "tasksOfHistory": "5-14",
+        "raw": {
+          "n": 3000,
+          "medianAbsLogError": 0.4055,
+          "meanAbsLogError": 0.5067,
+          "within25Percent": 0.2997
+        },
+        "globalMultiplier": {
+          "n": 3000,
+          "medianAbsLogError": 0.3132,
+          "meanAbsLogError": 0.4089,
+          "within25Percent": 0.3823
+        },
+        "kairos": {
+          "n": 3000,
+          "medianAbsLogError": 0.2887,
+          "meanAbsLogError": 0.3923,
+          "within25Percent": 0.4053
+        },
+        "kairosInterval80Coverage": 0.786
+      },
+      {
+        "tasksOfHistory": "15-29",
+        "raw": {
+          "n": 4500,
+          "medianAbsLogError": 0.4013,
+          "meanAbsLogError": 0.5023,
+          "within25Percent": 0.2973
+        },
+        "globalMultiplier": {
+          "n": 4500,
+          "medianAbsLogError": 0.2978,
+          "meanAbsLogError": 0.3939,
+          "within25Percent": 0.3931
+        },
+        "kairos": {
+          "n": 4500,
+          "medianAbsLogError": 0.2688,
+          "meanAbsLogError": 0.3681,
+          "within25Percent": 0.426
+        },
+        "kairosInterval80Coverage": 0.8007
+      },
+      {
+        "tasksOfHistory": "30-59",
+        "raw": {
+          "n": 9000,
+          "medianAbsLogError": 0.398,
+          "meanAbsLogError": 0.4945,
+          "within25Percent": 0.3117
+        },
+        "globalMultiplier": {
+          "n": 9000,
+          "medianAbsLogError": 0.2979,
+          "meanAbsLogError": 0.3948,
+          "within25Percent": 0.3854
+        },
+        "kairos": {
+          "n": 9000,
+          "medianAbsLogError": 0.2589,
+          "meanAbsLogError": 0.3587,
+          "within25Percent": 0.4397
+        },
+        "kairosInterval80Coverage": 0.8213
+      }
+    ],
+    "overall": {
+      "raw": {
+        "n": 18000,
+        "medianAbsLogError": 0.3994,
+        "meanAbsLogError": 0.4983,
+        "within25Percent": 0.3063
+      },
+      "globalMultiplier": {
+        "n": 18000,
+        "medianAbsLogError": 0.3054,
+        "meanAbsLogError": 0.404,
+        "within25Percent": 0.3811
+      },
+      "kairos": {
+        "n": 18000,
+        "medianAbsLogError": 0.2722,
+        "meanAbsLogError": 0.3733,
+        "within25Percent": 0.4216
+      }
+    }
+  },
+  "risk": {
+    "forecasts": 4800,
+    "observedLateRate": 0.4844,
+    "brierScore": {
+      "kairos": 0.1397,
+      "noLearning": 0.236,
+      "rawPlan": 0.4185
+    },
+    "kairosCalibration": [
+      {
+        "forecastRange": "0.0-0.2",
+        "n": 1246,
+        "meanForecast": 0.069,
+        "observedLateRate": 0.073
+      },
+      {
+        "forecastRange": "0.2-0.4",
+        "n": 700,
+        "meanForecast": 0.3,
+        "observedLateRate": 0.26
+      },
+      {
+        "forecastRange": "0.4-0.6",
+        "n": 756,
+        "meanForecast": 0.5,
+        "observedLateRate": 0.431
+      },
+      {
+        "forecastRange": "0.6-0.8",
+        "n": 804,
+        "meanForecast": 0.702,
+        "observedLateRate": 0.677
+      },
+      {
+        "forecastRange": "0.8-1.0",
+        "n": 1294,
+        "meanForecast": 0.925,
+        "observedLateRate": 0.913
+      }
+    ]
+  }
+}
