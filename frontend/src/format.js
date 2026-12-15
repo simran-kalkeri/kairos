@@ -68,8 +68,4 @@ export function parseHHMM(value) {
   return h * 60 + m;
 }
 
-export function formatShortDay(value, timeZone) {
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', timeZone }).format(new Date(value));
-}
-
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

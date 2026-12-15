@@ -1,10 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import Notice from '../components/Notice.jsx';
-import { DAYS } from '../format.js';
+import { DAYS, formatMinutes, parseHHMM } from '../format.js';
 import Skeleton from '../components/Skeleton.jsx';
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+const length = (w) => Math.max(0, parseHHMM(w.end) - parseHHMM(w.start));
+
+/** The weekly free time drawn on a 24-hour track per day. The form rows below carry the same information. */
+function WeekPreview({ windows }) {
+  return (
+    <div className="week-preview" aria-hidden="true">
+      {DAY_ORDER.map((d) => {
+        const mine = windows.filter((w) => w.day === d);
+        return (
+          <div key={d} className="wp-row">
+            <span className="wp-day">{DAYS[d].slice(0, 3)}</span>
+            <span className="wp-track">
+              {mine.map((w, i) => (
+                <span key={i} className="wp-bar" style={{ left: `${parseHHMM(w.start) / 14.4}%`, width: `${length(w) / 14.4}%` }} />
+              ))}
+            </span>
+            <span className="wp-total">{mine.length ? formatMinutes(mine.reduce((a, w) => a + length(w), 0)) : 'None'}</span>
+          </div>
+        );
+      })}
+      <div className="wp-axis">
+        {['00:00', '06:00', '12:00', '18:00', '24:00'].map((t, i) => (
+          <span key={t} style={{ left: `${i * 25}%` }}>
+            {t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function timeZones(current) {
   const list = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -67,7 +98,11 @@ export default function SettingsView({ onChange }) {
       </div>
       <Notice error={error} onDismiss={() => setError('')} />
       <form className="panel settings-form" onSubmit={save}>
-        <h2 className="panel-title">Weekly free time</h2>
+        <div className="panel-head">
+          <h2 className="panel-title">Weekly free time</h2>
+          <span className="panel-note">{formatMinutes(form.availability.reduce((a, w) => a + length(w), 0))} a week</span>
+        </div>
+        <WeekPreview windows={form.availability} />
         <ul className="windows">
           {sorted.map((w) => (
             <li key={w.i} className="window-row">

@@ -70,57 +70,63 @@ export default function TasksView({ version, onChange }) {
       </div>
       <Notice error={error} onDismiss={() => setError('')} />
 
-      <div className="panel">
-        <h2 className="panel-title">New task</h2>
-        <TaskForm candidates={candidatesFor(null)} categories={categories} onSubmit={(fields) => run(() => api.createTask(fields))} />
-      </div>
+      <div className="tasks-layout">
+        <aside className="panel add-panel" aria-labelledby="add-task-heading">
+          <h2 id="add-task-heading" className="panel-title">
+            Add a task
+          </h2>
+          <TaskForm candidates={candidatesFor(null)} categories={categories} onSubmit={(fields) => run(() => api.createTask(fields))} />
+        </aside>
 
-      <div className="toolbar" role="toolbar" aria-label="Filter tasks">
-        <div className="segmented">
-          {FILTERS.map((f) => (
-            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f} <span className="count">{counts[f]}</span>
-            </button>
-          ))}
-        </div>
-        <label className="inline-field">
-          <span>Category</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">All</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {tasks === null && <Skeleton rows={5} label="Loading tasks" />}
-      {tasks !== null && shown.length === 0 && (
-        <p className="empty">{all.length ? 'No tasks match these filters.' : 'No tasks yet. Add your first one above.'}</p>
-      )}
-      <div className="task-list">
-        {shown.map((t) =>
-          editing === t.id ? (
-            <div className="panel" key={t.id}>
-              <TaskForm
-                task={t}
-                candidates={candidatesFor(t)}
-                categories={categories}
-                submitLabel="Save changes"
-                onCancel={() => setEditing(null)}
-                onSubmit={async (fields) => {
-                  const ok = await run(() => api.updateTask(t.id, fields));
-                  if (ok) setEditing(null);
-                  return ok;
-                }}
-              />
+        <div className="tasks-main">
+          <div className="toolbar" role="toolbar" aria-label="Filter tasks">
+            <div className="segmented">
+              {FILTERS.map((f) => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {f} <span className="count">{counts[f]}</span>
+                </button>
+              ))}
             </div>
-          ) : (
-            <TaskCard key={t.id} task={t} titles={titles} blockedBy={blockedBy(t)} {...handlers} />
-          ),
-        )}
+            <label className="inline-field">
+              <span>Category</span>
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="">All</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {tasks === null && <Skeleton rows={5} label="Loading tasks" />}
+          {tasks !== null && shown.length === 0 && (
+            <p className="empty">{all.length ? 'No tasks match these filters.' : 'No tasks yet. Add your first one with the form.'}</p>
+          )}
+          <div className="task-list">
+            {shown.map((t) =>
+              editing === t.id ? (
+                <div className="task-row is-editing" key={t.id}>
+                  <TaskForm
+                    task={t}
+                    candidates={candidatesFor(t)}
+                    categories={categories}
+                    submitLabel="Save changes"
+                    onCancel={() => setEditing(null)}
+                    onSubmit={async (fields) => {
+                      const ok = await run(() => api.updateTask(t.id, fields));
+                      if (ok) setEditing(null);
+                      return ok;
+                    }}
+                  />
+                </div>
+              ) : (
+                <TaskCard key={t.id} task={t} titles={titles} blockedBy={blockedBy(t)} {...handlers} />
+              ),
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );

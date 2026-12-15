@@ -1,7 +1,8 @@
-import { dayKey, formatShortDay, formatTime, minuteOfDay, riskLevel } from '../format.js';
+import { useCategoryClass } from '../categories.js';
+import { dayKey, formatTime, minuteOfDay, riskLevel } from '../format.js';
 import Icon from './Icon.jsx';
 
-const HOUR_PX = 38;
+const HOUR_PX = 42;
 const DAY_MS = 86_400_000;
 
 /** The calendar days covered by the plan, in order, as { key, at }. */
@@ -52,6 +53,8 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
   const today = dayKey(now, timeZone);
   const nowMinute = minuteOfDay(now, timeZone);
   const byId = new Map(tasks.map((t) => [t.id, t]));
+  const catClass = useCategoryClass();
+  const part = (value, options) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone }).format(new Date(value));
 
   return (
     <div className="timetable" aria-hidden="true" style={{ '--hours': span / 60, '--hour': `${HOUR_PX}px` }}>
@@ -67,8 +70,8 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
         return (
           <div key={d.key} className={`tt-day${isToday ? ' is-today' : ''}`}>
             <div className="tt-head">
-              <span className="tt-date">{formatShortDay(d.at, timeZone)}</span>
-              {isToday && <span className="tt-today">Today</span>}
+              <span className="tt-weekday">{isToday ? 'Today' : part(d.at, { weekday: 'short' })}</span>
+              <span className="tt-date">{part(d.at, { day: 'numeric' })}</span>
             </div>
             <div className="tt-body">
               {windows
@@ -91,7 +94,7 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
                   return (
                     <div
                       key={`${b.taskId}-${b.start}`}
-                      className={`tt-block${height < 40 ? ' is-short' : ''}${state}`}
+                      className={`tt-block ${catClass(task?.category)}${height < 40 ? ' is-short' : ''}${state}`}
                       style={{ top: top + 1, height }}
                       title={`${b.title}, ${formatTime(b.start, timeZone)}–${formatTime(b.end, timeZone)}`}
                       onMouseEnter={() => onActivate(b.taskId)}
@@ -129,7 +132,11 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
                     </div>
                   );
                 })}
-              {isToday && nowMinute >= lo && nowMinute <= hi && <div className="tt-now" style={{ top: y(nowMinute) }} />}
+              {isToday && nowMinute >= lo && nowMinute <= hi && (
+                <div className="tt-now" style={{ top: y(nowMinute) }}>
+                  <span className="tt-now-label">{formatTime(now, timeZone)}</span>
+                </div>
+              )}
             </div>
           </div>
         );

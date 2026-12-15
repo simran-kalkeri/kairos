@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
+import { useCategoryClass } from '../categories.js';
 import Icon from '../components/Icon.jsx';
 import Notice from '../components/Notice.jsx';
 import RiskBadge from '../components/RiskBadge.jsx';
@@ -15,21 +16,32 @@ function dayMonth(value, timeZone) {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone }).format(new Date(value));
 }
 
-function Summary({ plan }) {
+function Headline({ plan }) {
   const planned = plan.tasks.reduce((acc, t) => acc + t.remainingMinutes, 0);
   const free = plan.horizon.freeMinutes;
-  const attention = plan.tasks.filter(needsAttention).length;
   return (
-    <p className="summary">
-      <strong>{formatMinutes(planned)}</strong> of work {planned <= free ? 'fits into' : 'against only'} the{' '}
-      <strong>{formatMinutes(free)}</strong> you have free over the next {plan.horizon.days} days.{' '}
-      {attention === 0 ? (
-        <span className="summary-flag summary-ok">
+    <h1 id="plan-heading" className="headline">
+      {plan.tasks.length === 0
+        ? `${formatMinutes(free)} of free time and nothing planned yet.`
+        : `${formatMinutes(planned)} of work ${planned <= free ? 'fits into' : 'against only'} ${formatMinutes(free)} of free time.`}
+    </h1>
+  );
+}
+
+function StatusLine({ plan }) {
+  const attention = plan.tasks.filter(needsAttention);
+  return (
+    <p className="status-line">
+      Over the next {plan.horizon.days} days.{' '}
+      {plan.tasks.length > 0 && attention.length === 0 && (
+        <span className="status-flag status-ok">
           <Icon name="check" size={16} /> Every deadline is on track.
         </span>
-      ) : (
-        <span className="summary-flag summary-warn">
-          <Icon name="alert" size={16} /> {attention} {attention === 1 ? 'task needs' : 'tasks need'} attention.
+      )}
+      {attention.length > 0 && (
+        <span className="status-flag status-warn">
+          <Icon name="alert" size={16} /> {attention.length === 1 ? 'Needs attention' : `${attention.length} need attention`}:{' '}
+          {attention.map((t) => t.title).join(', ')}.
         </span>
       )}
     </p>
@@ -74,6 +86,12 @@ export default function PlanView({ version, onChange }) {
   const shownWeek = Math.min(week, weeks - 1);
   const weekDays = allDays.slice(shownWeek * 7, shownWeek * 7 + 7);
   const byId = useMemo(() => new Map((plan?.tasks ?? []).map((t) => [t.id, t])), [plan]);
+  const catClass = useCategoryClass();
+  const weekCategories = useMemo(() => {
+    const keys = new Set(weekDays.map((d) => d.key));
+    const names = (plan?.blocks ?? []).filter((b) => keys.has(dayKey(b.start, tz))).map((b) => byId.get(b.taskId)?.category);
+    return [...new Set(names.filter(Boolean))].sort();
+  }, [plan, weekDays, byId, tz]);
   const agenda = useMemo(() => {
     if (!plan) return [];
     const days = new Map();
@@ -89,11 +107,16 @@ export default function PlanView({ version, onChange }) {
     <section className="view" aria-labelledby="plan-heading">
       <div className="view-head view-head-split">
         <div className="view-head-text">
-          <h1 id="plan-heading">Your plan</h1>
+          <p className="dateline">{plan ? formatDay(plan.horizon.from, tz) : 'Your plan'}</p>
           {plan ? (
-            <Summary plan={plan} />
+            <>
+              <Headline plan={plan} />
+              <StatusLine plan={plan} />
+            </>
           ) : (
-            <p className="lede">Your unfinished work, fitted into your free time at the pace you actually work.</p>
+            <h1 id="plan-heading" className="headline">
+              Your unfinished work, fitted into your free time at the pace you actually work.
+            </h1>
           )}
         </div>
         {plan && (
@@ -148,17 +171,19 @@ export default function PlanView({ version, onChange }) {
                 <span className="only-narrow">Next {plan.horizon.days} days</span>
               </h2>
               <div className="legend" aria-hidden="true">
-                <span className="legend-item">
-                  <span className="swatch swatch-free" /> Free time
+                {weekCategories.map((c) => (
+                  <span key={c} className={`legend-item ${catClass(c)}`}>
+                    <span className="swatch swatch-cat" /> {c}
+                  </span>
+                ))}
+                <span className="legend-item legend-gap">
+                  <span className="swatch swatch-free" /> Free
                 </span>
                 <span className="legend-item">
                   <span className="swatch swatch-busy" /> Not free
                 </span>
                 <span className="legend-item">
-                  <span className="swatch swatch-work" /> Planned work
-                </span>
-                <span className="legend-item">
-                  <Icon name="flag" size={12} /> Deadline
+                  <Icon name="flag" size={13} /> Deadline
                 </span>
               </div>
               {weeks > 1 && (
@@ -190,7 +215,7 @@ export default function PlanView({ version, onChange }) {
                   <h3 className="agenda-date">{d.label}</h3>
                   <ul>
                     {d.blocks.map((b) => (
-                      <li key={`${b.taskId}-${b.start}`} className="block">
+                      <li key={`${b.taskId}-${b.start}`} className={`block ${catClass(byId.get(b.taskId)?.category)}`}>
                         <span className="block-time">
                           {formatTime(b.start, tz)}–{formatTime(b.end, tz)}
                         </span>
@@ -205,7 +230,10 @@ export default function PlanView({ version, onChange }) {
           </div>
 
           <div className="panel">
-            <h2 className="panel-title">Order, estimates and risk</h2>
+            <div className="panel-head">
+              <h2 className="panel-title">Order, estimates and risk</h2>
+              <span className="panel-note">Kairos plans the most urgent work first, after anything it depends on.</span>
+            </div>
             <div className="table-wrap">
               <table className="table plan-table">
                 <thead>
@@ -226,7 +254,7 @@ export default function PlanView({ version, onChange }) {
                       onMouseLeave={() => setActiveTask(null)}
                     >
                       <td data-label="#">
-                        <span className="order-chip">{t.order}</span>
+                        <span className={`order-chip ${catClass(t.category)}`}>{t.order}</span>
                       </td>
                       <td data-label="Task">
                         <span className="cell-title">{t.title}</span>

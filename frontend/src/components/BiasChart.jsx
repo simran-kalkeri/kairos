@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCategoryClass } from '../categories.js';
 import { formatMultiplier } from '../format.js';
 
 const Z80 = 1.2816;
@@ -9,6 +10,7 @@ const Z80 = 1.2816;
  */
 export default function BiasChart({ categories }) {
   const [hover, setHover] = useState(null);
+  const catClass = useCategoryClass();
   const rows = Object.entries(categories).map(([name, c]) => ({
     name,
     ...c,
@@ -37,14 +39,17 @@ export default function BiasChart({ categories }) {
           return (
             <li
               key={r.name}
-              className="bias-row"
+              className={`bias-row ${catClass(r.name)}`}
               tabIndex={0}
               onMouseEnter={() => setHover(r.name)}
               onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(r.name)}
               onBlur={() => setHover(null)}
             >
-              <span className="bias-name">{r.name}</span>
+              <span className="bias-name">
+                <span className="cat-dot" aria-hidden="true" />
+                {r.name}
+              </span>
               <span className="bias-track">
                 {ticks.map((t) => (
                   <span key={t} className={`bias-grid${t === 1 ? ' is-one' : ''}`} style={{ left: `${x(t)}%` }} />
@@ -58,15 +63,15 @@ export default function BiasChart({ categories }) {
                 )}
               </span>
               <span className="bias-value">
-                {formatMultiplier(r.multiplier)} <span className="muted">· {r.n}</span>
+                {formatMultiplier(r.multiplier)} <span className="muted">from {r.n}</span>
               </span>
             </li>
           );
         })}
       </ul>
       <figcaption className="chart-caption">
-        Bars run from 1× (exactly as estimated) to your learned multiplier. Right of 1× means slower than you estimate. The number after the dot is how many finished
-        tasks it is based on; small categories are pulled towards your overall pace.
+        Bars run from 1× (exactly as estimated) to your learned multiplier. Right of 1× means slower than you estimate. "From" gives how many finished tasks each
+        is based on; small categories are pulled towards your overall pace.
       </figcaption>
     </figure>
   );

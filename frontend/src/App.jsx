@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
+import { CategoryContext, assignSlots } from './categories.js';
 import Header from './components/Header.jsx';
 import InsightsView from './views/InsightsView.jsx';
 import PlanView from './views/PlanView.jsx';
@@ -7,10 +8,10 @@ import SettingsView from './views/SettingsView.jsx';
 import TasksView from './views/TasksView.jsx';
 
 export const VIEWS = [
-  { id: 'plan', label: 'Plan' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'insights', label: 'Insights' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'plan', label: 'Plan', icon: 'plan' },
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' },
+  { id: 'insights', label: 'Insights', icon: 'insights' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 function viewFromHash() {
@@ -22,6 +23,7 @@ export default function App() {
   const [view, setView] = useState(viewFromHash);
   const [timer, setTimer] = useState(null);
   const [version, setVersion] = useState(0);
+  const [categories, setCategories] = useState([]);
 
   useEffect(() => {
     const onHash = () => setView(viewFromHash());
@@ -31,7 +33,11 @@ export default function App() {
 
   useEffect(() => {
     api.timer().then(setTimer, () => setTimer(null));
+    // Every page colours categories the same way, so the colours come from all tasks.
+    api.listTasks().then((tasks) => setCategories(tasks.map((t) => t.category)), () => {});
   }, [version]);
+
+  const slots = useMemo(() => assignSlots(categories), [categories]);
 
   // Anything that changes tasks or time calls this, so every view reloads.
   const changed = useCallback(() => setVersion((v) => v + 1), []);
@@ -45,17 +51,19 @@ export default function App() {
   };
 
   return (
-    <div className="app">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Header views={VIEWS} current={view} timer={timer} onStopTimer={stopTimer} />
-      <main id="main" className="main" tabIndex={-1}>
-        {view === 'plan' && <PlanView version={version} onChange={changed} />}
-        {view === 'tasks' && <TasksView version={version} onChange={changed} />}
-        {view === 'insights' && <InsightsView version={version} />}
-        {view === 'settings' && <SettingsView onChange={changed} />}
-      </main>
-    </div>
+    <CategoryContext.Provider value={slots}>
+      <div className="app">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <Header views={VIEWS} current={view} timer={timer} onStopTimer={stopTimer} />
+        <main id="main" className="main" tabIndex={-1}>
+          {view === 'plan' && <PlanView version={version} onChange={changed} />}
+          {view === 'tasks' && <TasksView version={version} onChange={changed} />}
+          {view === 'insights' && <InsightsView version={version} />}
+          {view === 'settings' && <SettingsView onChange={changed} />}
+        </main>
+      </div>
+    </CategoryContext.Provider>
   );
 }

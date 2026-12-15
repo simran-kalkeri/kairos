@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
+import { useCategoryClass } from '../categories.js';
 import { formatDateTime, formatMinutes } from '../format.js';
+import Icon from './Icon.jsx';
 
 // Mirrors the backend's status rules (backend/src/services/tasks.js).
 const ACTIONS = {
@@ -15,6 +17,7 @@ export default function TaskCard({ task, titles, blockedBy, onStatus, onTimer, o
   const [minutes, setMinutes] = useState('');
   const id = useId();
   const done = task.status === 'Done';
+  const catClass = useCategoryClass();
 
   const submitLog = async (e) => {
     e.preventDefault();
@@ -25,47 +28,55 @@ export default function TaskCard({ task, titles, blockedBy, onStatus, onTimer, o
   };
 
   return (
-    <article className={`task-card${done ? ' is-done' : ''}`} aria-labelledby={`${id}-title`}>
-      <div className="task-head">
-        <h3 id={`${id}-title`} className="task-title">
-          {task.title}
-        </h3>
-        <span className={`status ${STATUS_CLASS[task.status]}`}>{task.status}</span>
-      </div>
-      {task.description && <p className="task-notes">{task.description}</p>}
-      <dl className="task-meta">
-        <div>
-          <dt>Category</dt>
-          <dd>{task.category}</dd>
+    <article className={`task-row${done ? ' is-done' : ''}${task.timerRunning ? ' is-timing' : ''}`} aria-labelledby={`${id}-title`}>
+      <div className="task-main">
+        <div className="task-head">
+          <h3 id={`${id}-title`} className="task-title">
+            {task.title}
+          </h3>
+          <span className={`cat-pill ${catClass(task.category)}`}>
+            <span className="cat-dot" aria-hidden="true" />
+            {task.category}
+          </span>
+          <span className={`status ${STATUS_CLASS[task.status]}`}>{task.status}</span>
         </div>
-        <div>
-          <dt>Estimate</dt>
-          <dd>{task.estimateMinutes ? formatMinutes(task.estimateMinutes) : 'None'}</dd>
-        </div>
-        <div>
-          <dt>Logged</dt>
-          <dd>
-            {formatMinutes(task.loggedMinutes)}
-            {task.timerRunning && <span className="live"> · timing now</span>}
-          </dd>
-        </div>
-        {task.deadline && (
+        {task.description && <p className="task-notes">{task.description}</p>}
+        <dl className="task-meta">
           <div>
-            <dt>Deadline</dt>
-            <dd>{formatDateTime(task.deadline)}</dd>
+            <dt>Estimate</dt>
+            <dd>{task.estimateMinutes ? formatMinutes(task.estimateMinutes) : 'None'}</dd>
           </div>
-        )}
-        {task.dependsOn.length > 0 && (
-          <div className="meta-wide">
-            <dt>Needs first</dt>
-            <dd>{task.dependsOn.map((d) => titles.get(d) ?? 'Deleted task').join(', ')}</dd>
+          <div>
+            <dt>Logged</dt>
+            <dd>
+              {formatMinutes(task.loggedMinutes)}
+              {task.timerRunning && <span className="live">, timing now</span>}
+            </dd>
           </div>
-        )}
-      </dl>
-      {blockedBy.length > 0 && !done && <p className="hint">Waiting on {blockedBy.join(', ')}.</p>}
+          {task.deadline && (
+            <div>
+              <dt>Due</dt>
+              <dd>{formatDateTime(task.deadline)}</dd>
+            </div>
+          )}
+          {task.dependsOn.length > 0 && (
+            <div>
+              <dt>Needs first</dt>
+              <dd>{task.dependsOn.map((d) => titles.get(d) ?? 'Deleted task').join(', ')}</dd>
+            </div>
+          )}
+        </dl>
+        {blockedBy.length > 0 && !done && <p className="hint">Waiting on {blockedBy.join(', ')}.</p>}
+      </div>
       <div className="task-actions">
         {!done && (
-          <button type="button" className="btn btn-primary" onClick={() => onTimer(task)} disabled={!task.timerRunning && blockedBy.length > 0}>
+          <button
+            type="button"
+            className={`btn ${task.timerRunning ? 'btn-timing' : 'btn-primary'}`}
+            onClick={() => onTimer(task)}
+            disabled={!task.timerRunning && blockedBy.length > 0}
+          >
+            <Icon name={task.timerRunning ? 'stop' : 'play'} size={14} />
             {task.timerRunning ? 'Stop timer' : 'Start timer'}
           </button>
         )}
@@ -80,15 +91,24 @@ export default function TaskCard({ task, titles, blockedBy, onStatus, onTimer, o
             {a.label}
           </button>
         ))}
-        <button type="button" className="btn" onClick={() => setLogging((v) => !v)} aria-expanded={logging}>
-          Log time
-        </button>
-        <button type="button" className="btn" onClick={() => onEdit(task)}>
-          Edit
-        </button>
-        <button type="button" className="btn btn-danger" onClick={() => onDelete(task)}>
-          Delete
-        </button>
+        <span className="task-tools">
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={() => setLogging((v) => !v)}
+            aria-expanded={logging}
+            aria-label={`Log time for ${task.title}`}
+            title="Log time"
+          >
+            <Icon name="log" size={18} />
+          </button>
+          <button type="button" className="tool-btn" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`} title="Edit">
+            <Icon name="edit" size={18} />
+          </button>
+          <button type="button" className="tool-btn tool-danger" onClick={() => onDelete(task)} aria-label={`Delete ${task.title}`} title="Delete">
+            <Icon name="trash" size={18} />
+          </button>
+        </span>
       </div>
       {logging && (
         <form className="log-form" onSubmit={submitLog}>

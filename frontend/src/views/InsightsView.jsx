@@ -37,48 +37,54 @@ export default function InsightsView({ version }) {
       )}
       {data && data.history.length > 0 && (
         <>
-          <div className="hero-stat">
-            <span className="hero-number">{formatMultiplier(data.model.overall.multiplier)}</span>
-            <span className="hero-text">
-              {headline(data.model.overall)} Based on {data.model.overall.n} finished {data.model.overall.n === 1 ? 'task' : 'tasks'}.
-            </span>
+          <div className="pace">
+            <span className="pace-number">{formatMultiplier(data.model.overall.multiplier)}</span>
+            <div className="pace-text">
+              <p className="pace-headline">{headline(data.model.overall)}</p>
+              <p className="muted">
+                Based on {data.model.overall.n} finished {data.model.overall.n === 1 ? 'task' : 'tasks'}. Kairos scales each new estimate by your pace in
+                its category before planning it.
+              </p>
+            </div>
           </div>
-          <div className="panel">
-            <h2 className="panel-title">By category</h2>
-            <BiasChart categories={data.model.categories} />
-          </div>
-          <div className="panel">
-            <h2 className="panel-title">Estimate against actual</h2>
-            <ScatterChart points={data.history} />
-            <details className="table-details">
-              <summary>Show as a table</summary>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Task</th>
-                      <th scope="col">Category</th>
-                      <th scope="col">Estimate</th>
-                      <th scope="col">Actual</th>
-                      <th scope="col">Ratio</th>
-                      <th scope="col">Finished</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.history.map((h) => (
-                      <tr key={h.id}>
-                        <td>{h.title}</td>
-                        <td>{h.category}</td>
-                        <td>{formatMinutes(h.estimateMinutes)}</td>
-                        <td>{formatMinutes(h.actualMinutes)}</td>
-                        <td>{formatMultiplier(h.ratio)}</td>
-                        <td>{formatDateTime(h.completedAt)}</td>
+          <div className="insights-grid">
+            <div className="panel">
+              <h2 className="panel-title">By category</h2>
+              <BiasChart categories={data.model.categories} />
+            </div>
+            <div className="panel">
+              <h2 className="panel-title">Estimate against actual</h2>
+              <ScatterChart points={data.history} />
+              <details className="table-details">
+                <summary>Show as a table</summary>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Task</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Estimate</th>
+                        <th scope="col">Actual</th>
+                        <th scope="col">Ratio</th>
+                        <th scope="col">Finished</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
+                    </thead>
+                    <tbody>
+                      {data.history.map((h) => (
+                        <tr key={h.id}>
+                          <td>{h.title}</td>
+                          <td>{h.category}</td>
+                          <td>{formatMinutes(h.estimateMinutes)}</td>
+                          <td>{formatMinutes(h.actualMinutes)}</td>
+                          <td>{formatMultiplier(h.ratio)}</td>
+                          <td>{formatDateTime(h.completedAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
           </div>
         </>
       )}

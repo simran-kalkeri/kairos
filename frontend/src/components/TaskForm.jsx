@@ -55,7 +55,7 @@ export default function TaskForm({ task, candidates, categories, onSubmit, onCan
       </div>
       <div className="field">
         <label htmlFor={`${id}-category`}>Category</label>
-        <input id={`${id}-category`} value={form.category} onChange={set('category')} list={`${id}-categories`} maxLength={40} placeholder="e.g. assignment" />
+        <input id={`${id}-category`} value={form.category} onChange={set('category')} list={`${id}-categories`} maxLength={40} placeholder="e.g. lab" />
         <datalist id={`${id}-categories`}>
           {categories.map((c) => (
             <option key={c} value={c} />
@@ -66,7 +66,7 @@ export default function TaskForm({ task, candidates, categories, onSubmit, onCan
         <label htmlFor={`${id}-estimate`}>Your estimate (minutes)</label>
         <input id={`${id}-estimate`} type="number" min={1} max={10080} step={1} value={form.estimateMinutes} onChange={set('estimateMinutes')} placeholder="60" />
       </div>
-      <div className="field">
+      <div className="field field-deadline">
         <label htmlFor={`${id}-deadline`}>Deadline</label>
         <input id={`${id}-deadline`} type="datetime-local" value={form.deadline} onChange={set('deadline')} />
       </div>
