@@ -126,6 +126,29 @@ describe('tasks', () => {
     expect((await request(app).put(`/tasks/${report.id}`).send({ status: 'Done' })).status).toBe(200);
   });
 
+  it('keeps dependencies consistent when they are edited or a prerequisite is reopened', async () => {
+    const { body: a } = await create({ title: 'A' });
+    const { body: b } = await create({ title: 'B' });
+    await request(app).put(`/tasks/${b.id}`).send({ status: 'Done' });
+    // A finished task can't gain a prerequisite that isn't done...
+    const add = await request(app).put(`/tasks/${b.id}`).send({ dependsOn: [a.id] });
+    expect(add.status).toBe(409);
+    // ...unless it is reopened in the same change.
+    expect((await request(app).put(`/tasks/${b.id}`).send({ dependsOn: [a.id], status: 'Open' })).status).toBe(200);
+    await request(app).put(`/tasks/${a.id}`).send({ status: 'Done' });
+    await request(app).put(`/tasks/${b.id}`).send({ status: 'Done' });
+    // Reopening A would leave B finished on top of unfinished work.
+    const reopen = await request(app).put(`/tasks/${a.id}`).send({ status: 'Open' });
+    expect(reopen.status).toBe(409);
+    expect(reopen.body.error).toMatch(/"B" \(Done\)/);
+  });
+
+  it('answers 413 for an oversized body', async () => {
+    const res = await create({ title: 'Big', description: 'x'.repeat(300_000) });
+    expect(res.status).toBe(413);
+    expect(res.body.error).toMatch(/too large/);
+  });
+
   it('rejects self-dependencies and cycles', async () => {
     const { body: a } = await create({ title: 'A' });
     const { body: b } = await create({ title: 'B', dependsOn: [a.id] });
@@ -174,6 +197,37 @@ describe('time tracking', () => {
     const list = await request(app).get('/tasks');
     const logged = Object.fromEntries(list.body.map((t) => [t.title, t.loggedMinutes]));
     expect(logged).toEqual({ A: 10, B: 5 });
+  });
+
+  it('keeps one timer when two starts arrive together', async () => {
+    const { body: a } = await create({ title: 'A' });
+    const { body: b } = await create({ title: 'B' });
+    const [one, two] = await Promise.all([
+      request(app).post('/timer/start').send({ taskId: a.id }),
+      request(app).post('/timer/start').send({ taskId: b.id }),
+    ]);
+    expect([one.status, two.status].sort()).toEqual([201, 409]);
+    const same = await Promise.all([1, 2].map(() => request(app).post('/timer/start').send({ taskId: a.id })));
+    expect(same.every((r) => r.status < 300)).toBe(true); // a double click on the same task is fine
+    clock += 20 * MIN;
+    await request(app).post('/timer/stop');
+    expect((await request(app).get('/timer')).body.running).toBe(false);
+    const list = await request(app).get('/tasks');
+    const total = list.body.reduce((acc, t) => acc + t.loggedMinutes, 0);
+    expect(total).toBe(20); // no double-counted time
+  });
+
+  it('stops the timer when a task is paused, but not when a change is rejected', async () => {
+    const { body: t } = await create({ title: 'Essay' });
+    await request(app).post('/timer/start').send({ taskId: t.id });
+    clock += 10 * MIN;
+    const bad = await request(app).put(`/tasks/${t.id}`).send({ status: 'Done', estimateMinutes: -5 });
+    expect(bad.status).toBe(400);
+    expect((await request(app).get('/timer')).body.running).toBe(true);
+    const paused = await request(app).put(`/tasks/${t.id}`).send({ status: 'Open' });
+    expect(paused.body).toMatchObject({ status: 'Open', timerRunning: false, loggedMinutes: 10 });
+    clock += 60 * MIN;
+    expect((await request(app).get(`/tasks/${t.id}`)).body.loggedMinutes).toBe(10);
   });
 
   it('logs time by hand', async () => {

@@ -29,6 +29,9 @@ export function errorHandler(err, req, res, next) {
     return res.status(400).json({ error: `${err.path} has an invalid value` });
   }
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Request body is not valid JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request body is too large' });
+  // Other request errors from body parsing (bad charset or encoding) are the client's.
+  if (err.expose && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.message });
 
   console.error(err);
   return res.status(500).json({ error: 'Something went wrong on the server' });

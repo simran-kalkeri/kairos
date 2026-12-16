@@ -4,7 +4,7 @@
 
 Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every number it shows comes from a formula you can check, and the core is covered by tests.
 
-[![CI](https://github.com/simran-kalkeri/task-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/simran-kalkeri/task-tracker/actions/workflows/ci.yml)
+[![CI](https://github.com/simran-kalkeri/kairos/actions/workflows/ci.yml/badge.svg)](https://github.com/simran-kalkeri/kairos/actions/workflows/ci.yml)
 ![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
@@ -30,7 +30,7 @@ Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every nu
 ## What it does
 
 - **Learns your pace per kind of work.** Every task has a category (assignment, reading, coding, …), your estimate and the time you actually spent, from a built-in timer or logged by hand. Kairos learns a correction factor for each category: for example, "assignments take you 1.43× your estimate, reading 1.2×".
-- **Plans your week.** It fits all unfinished work into your weekly free-time windows, in your timezone. Prerequisites go first. Then the most urgent deadline goes first, where "urgent" also counts the work waiting on each task. The plan is drawn as a weekly timetable: free time, planned work coloured by category and deadline flags, with hover linking each task to its blocks.
+- **Plans your week.** It fits all unfinished work into your weekly free-time windows, in your timezone. Prerequisites go first. Then the most urgent deadline goes first, where "urgent" also counts the work waiting on each task. Then it rearranges tasks where that helps, to use short gaps and keep the number of late tasks down. The plan is drawn as a weekly timetable: free time, planned work coloured by category and deadline flags, with hover linking each task to its blocks.
 - **Warns you about deadlines.** For each task with a deadline, it simulates 2,000 possible weeks using your own variability. It reports the chance of missing the deadline and the time by which the task is done in 9 runs out of 10.
 - **Shows what slipped.** Commit to a plan, and later Kairos lists every task that now finishes later than you committed to, and by how much.
 - **Enforces sensible status rules.** Open → In Progress → Done, with pause and reopen. A task can't be started or finished while something it depends on is unfinished, and dependency cycles are rejected.
@@ -40,16 +40,30 @@ Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every nu
 The full write-up, with formulas, is in [docs/design.md](docs/design.md). In short:
 
 1. **Estimation bias.** For each finished task, Kairos records the log of actual over estimated time. For each category, those values are modelled as normal. A category's mean is shrunk towards your overall mean, and the overall mean towards "no bias". This means one odd task can't swing the multiplier, and a new category starts from your overall pace. See [`estimation.js`](backend/src/engine/estimation.js).
-2. **Scheduling.** Kairos uses earliest-deadline-first with *modified deadlines*: a task must finish early enough for everything waiting on it to finish too, so `d'ⱼ = min(dⱼ, min over dependents k of d'ₖ − pₖ)`. Without a minimum block length, this order has the smallest possible maximum lateness for one person working through dependent tasks. That is the classic result for the scheduling problem `1|prec|Lmax` (Lawler, 1973). See [`scheduler.js`](backend/src/engine/scheduler.js).
+2. **Scheduling.** Kairos starts with earliest-deadline-first using *modified deadlines*: a task must finish early enough for everything waiting on it to finish too, so `d'ⱼ = min(dⱼ, min over dependents k of d'ₖ − pₖ)`.
+   - Without a minimum block length, this order has the smallest possible maximum lateness for one person working through dependent tasks. That is the classic result for the scheduling problem `1|prec|Lmax` (Lawler, 1973).
+   - It doesn't try to keep the number of late tasks down, though. And with a minimum block length it can leave short gaps unused. So Kairos then improves the order with a local search: it keeps moving the single task, to the position allowed by its dependencies, that most improves the plan. Plans are compared first on tasks that don't fit at all, then on maximum lateness, then on how many tasks are late, then on total lateness. The search starts from the EDF order and only accepts strict improvements, so it is never worse.
+
+   See [`scheduler.js`](backend/src/engine/scheduler.js).
 3. **Risk.** A Monte Carlo simulation draws every task's real duration from your learned distribution and works through the planned order in your free time. A seeded random generator makes it reproducible. See [`risk.js`](backend/src/engine/risk.js).
 
 The engine in `backend/src/engine/` is plain JavaScript with no database or framework code. The API loads your data and calls it.
 
 ## Results
 
-### The scheduler is optimal on random instances
+### The scheduler is checked against brute force
 
-[`scheduler.test.js`](backend/tests/scheduler.test.js) generates 500 random instances: 2 to 6 tasks with random durations, deadlines, dependencies and free-time windows. For each one it compares Kairos's maximum lateness with the best of every valid order, found by brute force. Kairos matches the optimum on every instance. The test fails if either the deadline ordering or the deadline modification is removed; both were checked by deliberately breaking each one.
+[`scheduler.test.js`](backend/tests/scheduler.test.js) generates random instances of 2 to 6 tasks, with random durations, deadlines, dependencies and free-time windows. It compares each plan with the best of every valid order, found by brute force.
+
+- **Maximum lateness, no minimum block:** Kairos matches the optimum on all 500 instances. The test fails if either the deadline ordering or the deadline modification is removed; both were checked by deliberately breaking each one.
+- **The full comparison:** this adds tasks that don't fit, the number of late tasks and total lateness. The best order is found by brute force:
+
+| Plans that match the best order | EDF alone | EDF + local search |
+|---|---|---|
+| No minimum block (297 instances) | 273 (91.9%) | **296 (99.7%)** |
+| 25-minute minimum block (298 instances) | 272 (91.3%) | **297 (99.7%)** |
+
+The local search was never worse than EDF. A separate set of 400 random weeks (evening and weekend windows, 3 to 7 tasks) gave similar numbers. With the 25-minute block, EDF missed the best order in 35 weeks and the local search in 2. With no block, EDF missed it in 23 weeks and the local search in none. The search runs only while there are at most 60 open tasks (about 0.3 s). Above that, Kairos plans with EDF alone.
 
 ### Estimate correction and risk (synthetic data)
 
@@ -140,8 +154,8 @@ CI reruns this and fails if the committed results change.
 You need Node.js 22 or newer and a MongoDB connection string (local MongoDB or Atlas).
 
 ```bash
-git clone https://github.com/simran-kalkeri/task-tracker.git
-cd task-tracker
+git clone https://github.com/simran-kalkeri/kairos.git
+cd kairos
 
 # API
 cd backend
@@ -201,7 +215,7 @@ Status codes: `400` for invalid input or a malformed id, `404` for a missing tas
 ## Testing
 
 ```bash
-cd backend && npm test    # 31 engine tests + 18 API tests against an in-memory MongoDB
+cd backend && npm test    # 37 engine tests + 22 API tests against an in-memory MongoDB
 cd frontend && npm test   # 13 tests: status rules in the UI, creating tasks, error messages, timetable helpers, category colours
 ```
 
@@ -212,7 +226,9 @@ CI runs both suites, checks that `npm run evaluate` reproduces the committed res
 - **Single user, no login.** Kairos is a personal tool meant to run locally or on a private server. Don't expose the API publicly as it is.
 - **The results above are synthetic.** They show the method works on data that behaves like real estimation errors, not that it works for any particular person. Real numbers need someone to use it for a few weeks.
 - **The risk simulation keeps the planned order fixed** within each simulated week and ignores the minimum block length, so its forecasts can differ from what re-planning during the week would achieve.
-- **The minimum block length** (25 minutes by default) skips free gaps that are too short, so with it the plan is a close approximation of the optimal order, not a guaranteed optimum.
+- **The plan is not guaranteed optimal.** The local search usually finds the best order, but not always (see the table above). With the minimum block length (25 minutes by default), the EDF optimality result no longer applies.
+- **Deadlines after the planning window:** when the simulation runs past the end of the plan for a task whose deadline is later still, that outcome is unknown. The task's risk only counts the simulated weeks with a known outcome as late, and its tooltip says how many ran past.
+- **Two edits made at the same moment** can still create a dependency cycle, because the cycle check reads and then writes. The next plan request then reports the cycle. For one person using one app this is unlikely.
 - Free-time windows can't cross midnight. Split them into two windows instead.
 
 ## Roadmap

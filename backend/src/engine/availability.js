@@ -81,12 +81,34 @@ function offsetMinutes(ms, timeZone) {
   return (asUtc - (ms - (ms % 1000))) / MINUTE;
 }
 
-/** UTC instant of a wall-clock time (minutes after midnight) on a local date. */
+/**
+ * UTC instant of a wall-clock time (minutes after midnight) on a local date.
+ * On the days the clocks change: a time that happens twice (clocks going back)
+ * is its first occurrence, and a time that doesn't exist (clocks going forward)
+ * is the moment of the change, so a window 02:30-04:00 on a day that skips
+ * 02:00-03:00 holds the hour 03:00-04:00.
+ */
 export function zonedToUtc(year, month, day, minuteOfDay, timeZone) {
-  const guess = Date.UTC(year, month, day) + minuteOfDay * MINUTE;
-  const first = guess - offsetMinutes(guess, timeZone) * MINUTE;
-  const second = guess - offsetMinutes(first, timeZone) * MINUTE;
-  return second;
+  const wall = Date.UTC(year, month, day) + minuteOfDay * MINUTE;
+  const before = offsetMinutes(wall - DAY, timeZone);
+  const after = offsetMinutes(wall + DAY, timeZone);
+  if (before === after) return wall - before * MINUTE;
+  const early = wall - before * MINUTE;
+  const late = wall - after * MINUTE;
+  const earlyOk = offsetMinutes(early, timeZone) === before;
+  const lateOk = offsetMinutes(late, timeZone) === after;
+  if (earlyOk && lateOk) return Math.min(early, late);
+  if (earlyOk) return early;
+  if (lateOk) return late;
+  // In the gap: find the first minute on the new offset.
+  let lo = Math.min(early, late);
+  let hi = Math.max(early, late);
+  while (hi - lo > MINUTE) {
+    const mid = lo + Math.floor((hi - lo) / 2 / MINUTE) * MINUTE;
+    if (offsetMinutes(mid, timeZone) === after) hi = mid;
+    else lo = mid;
+  }
+  return hi;
 }
 
 /**

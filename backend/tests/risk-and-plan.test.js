@@ -41,6 +41,16 @@ describe('simulateRisk', () => {
     expect(out.tasks.a.p50Finish).toBe(0.5 * H);
     expect(out.tasks.a.probabilityLate).toBe(0);
   });
+
+  it("doesn't call work that runs past the plan late when the deadline is after it", () => {
+    const sequence = [{ id: 'a', baseMinutes: 600, mu: 0, sigma: 0, deadline: 30 * 24 * H }];
+    const out = simulateRisk({ sequence, intervals: [{ start: 0, end: H }], runs: 10, horizonEnd: 7 * 24 * H });
+    expect(out.tasks.a.probabilityLate).toBeNull();
+    expect(out.tasks.a.probabilityUnknown).toBe(1);
+    // The same work with a deadline inside the plan is certainly late.
+    const inside = simulateRisk({ sequence: [{ ...sequence[0], deadline: 5 * 24 * H }], intervals: [{ start: 0, end: H }], runs: 10, horizonEnd: 7 * 24 * H });
+    expect(inside.tasks.a.probabilityLate).toBe(1);
+  });
 });
 
 describe('makePlan', () => {

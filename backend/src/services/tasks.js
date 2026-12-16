@@ -56,7 +56,11 @@ export async function unfinishedDependencies(task) {
   return Task.find({ _id: { $in: task.dependsOn }, status: { $ne: 'Done' } }, { title: 1 }).lean();
 }
 
-/** Checks a status change against the rules and returns the fields to set. */
+/**
+ * Checks a status change against the rules and returns the fields to set.
+ * Doesn't touch the timer: call stopTimer once the change is saved, if the task
+ * left In Progress (see leavesWork).
+ */
 export async function statusChange(task, to, now) {
   if (to === task.status) return {};
   const allowed = TRANSITIONS[task.status] ?? [];
@@ -69,11 +73,21 @@ export async function statusChange(task, to, now) {
       throw new HttpError(409, `Finish ${blocking.map((t) => `"${t.title}"`).join(', ')} first`);
     }
   }
-  if (to === 'Done') {
-    await stopTimer(now, task._id);
-    return { status: to, completedAt: new Date(now) };
+  if (task.status === 'Done') {
+    // Reopening: tasks that depend on this one must not stay started or finished.
+    const started = await Task.find({ dependsOn: task._id, status: { $ne: 'Open' } }, { title: 1, status: 1 }).lean();
+    if (started.length) {
+      const list = started.map((t) => `"${t.title}" (${t.status})`).join(', ');
+      throw new HttpError(409, `${list} ${started.length > 1 ? 'depend' : 'depends'} on this task; reopen ${started.length > 1 ? 'them' : 'it'} first`);
+    }
   }
+  if (to === 'Done') return { status: to, completedAt: new Date(now) };
   return { status: to, completedAt: null };
+}
+
+/** True when a status change takes a task out of In Progress, so its timer should stop. */
+export function leavesWork(from, to) {
+  return from !== to && to !== 'In Progress';
 }
 
 export async function stopTimer(now, taskId) {
@@ -82,6 +96,7 @@ export async function stopTimer(now, taskId) {
   const running = await WorkSession.findOne(filter);
   if (!running) return null;
   running.end = new Date(Math.max(now, running.start.getTime()));
+  running.running = undefined;
   await running.save();
   return running;
 }

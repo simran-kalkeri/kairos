@@ -39,7 +39,16 @@ router.post('/start', async (req, res) => {
     await task.save();
   }
   await stopTimer(now);
-  const session = await WorkSession.create({ task: task._id, start: new Date(now), source: 'timer' });
+  let session;
+  try {
+    session = await WorkSession.create({ task: task._id, start: new Date(now), source: 'timer', running: true });
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+    // Another start arrived at the same moment and won (a double click, two tabs).
+    const winner = await WorkSession.findOne({ running: true }).lean();
+    if (winner && String(winner.task) === String(task._id)) return res.json(describe(winner, task));
+    throw new HttpError(409, 'Another timer was started at the same moment. Stop it first.');
+  }
   res.status(201).json(describe(session.toObject(), task));
 });
 

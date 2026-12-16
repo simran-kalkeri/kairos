@@ -17,8 +17,9 @@ function quantile(sorted, q) {
  *          loggedMinutes?: number, deadline?: number|null}[]} sequence in planned order.
  *   A run's duration is baseMinutes * exp(mu + sigma * z), minus time already logged.
  */
-export function simulateRisk({ sequence, intervals, runs = 2000, seed = 1 }) {
+export function simulateRisk({ sequence, intervals, runs = 2000, seed = 1, horizonEnd }) {
   const calendar = workCalendar(intervals);
+  const end = horizonEnd ?? (intervals.length ? intervals[intervals.length - 1].end : -Infinity);
   const rng = mulberry32(seed);
   const finishes = sequence.map(() => new Float64Array(runs));
 
@@ -35,11 +36,16 @@ export function simulateRisk({ sequence, intervals, runs = 2000, seed = 1 }) {
   sequence.forEach((job, j) => {
     const sorted = Array.from(finishes[j]).sort((a, b) => a - b);
     const deadline = job.deadline ?? null;
-    const late = deadline === null ? null : sorted.filter((f) => f > deadline).length / runs;
+    // A run that doesn't finish inside the plan is late only if the deadline is
+    // inside it too; if the deadline is later, that run's outcome is unknown.
+    const overflow = sorted.filter((f) => !Number.isFinite(f)).length;
+    const unknown = deadline !== null && deadline > end ? overflow : 0;
+    const late = deadline === null || unknown === runs ? null : sorted.filter((f) => f > deadline).length - unknown;
     const p50 = quantile(sorted, 0.5);
     const p90 = quantile(sorted, 0.9);
     out[job.id] = {
-      probabilityLate: late,
+      probabilityLate: late === null ? null : late / runs,
+      probabilityUnknown: deadline === null ? null : unknown / runs,
       p50Finish: Number.isFinite(p50) ? p50 : null,
       p90Finish: Number.isFinite(p90) ? p90 : null,
       probabilityBeyondHorizon: sorted.filter((f) => !Number.isFinite(f)).length / runs,

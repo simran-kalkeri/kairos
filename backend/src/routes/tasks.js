@@ -5,11 +5,14 @@ import { STATUSES, Task } from '../models/task.js';
 import { WorkSession } from '../models/workSession.js';
 import {
   assertValidDependencies,
+  leavesWork,
   loggedMinutes,
   pickEditable,
   runningTaskId,
   serializeTask,
   statusChange,
+  stopTimer,
+  unfinishedDependencies,
 } from '../services/tasks.js';
 
 const router = Router();
@@ -61,13 +64,26 @@ router.get('/:id', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const task = await loadTask(req.params.id);
   const fields = pickEditable(req.body);
-  if (fields.dependsOn) await assertValidDependencies(task._id, fields.dependsOn);
-  task.set(fields);
-  if (req.body && Object.hasOwn(req.body, 'status')) {
-    if (!STATUSES.includes(req.body.status)) throw new HttpError(400, 'Status must be Open, In Progress or Done');
-    task.set(await statusChange(task, req.body.status, req.app.locals.now()));
+  const hasStatus = req.body && Object.hasOwn(req.body, 'status');
+  if (hasStatus && !STATUSES.includes(req.body.status)) throw new HttpError(400, 'Status must be Open, In Progress or Done');
+  const from = task.status;
+  const to = hasStatus ? req.body.status : from;
+  if (fields.dependsOn) {
+    await assertValidDependencies(task._id, fields.dependsOn);
+    // A started or finished task can't gain a prerequisite that isn't done.
+    if (to !== 'Open') {
+      const blocking = await unfinishedDependencies({ dependsOn: fields.dependsOn });
+      if (blocking.length) {
+        throw new HttpError(409, `${blocking.map((t) => `"${t.title}"`).join(', ')} isn't done, so this ${to} task can't depend on it`);
+      }
+    }
   }
+  task.set(fields);
+  const now = req.app.locals.now();
+  if (hasStatus) task.set(await statusChange(task, to, now));
   await task.save();
+  // Only after the change is saved: a rejected request leaves the timer alone.
+  if (leavesWork(from, task.status)) await stopTimer(now, task._id);
   await respond(req, res, task);
 });
 

@@ -78,11 +78,12 @@ export function makePlan({ tasks, settings, now, runs = 2000, seed = 1 }) {
     timeZone: settings.timezone,
   });
   const jobs = buildJobs({ tasks, model, minBlockMinutes: settings.minBlockMinutes });
-  const schedule = scheduleJobs({ jobs, intervals, minBlockMinutes: settings.minBlockMinutes });
+  const horizonEnd = now + settings.horizonDays * 86_400_000;
+  const schedule = scheduleJobs({ jobs, intervals, minBlockMinutes: settings.minBlockMinutes, horizonEnd });
 
   const byId = new Map(jobs.map((j) => [j.id, j]));
   const sequence = schedule.order.map((id) => byId.get(id));
-  const risk = runs > 0 ? simulateRisk({ sequence, intervals, runs, seed }) : null;
+  const risk = runs > 0 ? simulateRisk({ sequence, intervals, runs, seed, horizonEnd }) : null;
 
   const freeMinutes = intervals.reduce((acc, iv) => acc + (iv.end - iv.start) / 60_000, 0);
   return {
@@ -98,7 +99,8 @@ export function makePlan({ tasks, settings, now, runs = 2000, seed = 1 }) {
         ...s,
         category: j.category,
         estimateMinutes: j.estimateMinutes,
-        correctedMinutes: Math.round(j.correctedMinutes),
+        // Rounded up, like the planned duration, so the two agree when nothing is logged.
+        correctedMinutes: Math.ceil(j.correctedMinutes - 1e-9),
         remainingMinutes: j.duration,
         loggedMinutes: j.loggedMinutes,
         durationSource: j.durationSource,

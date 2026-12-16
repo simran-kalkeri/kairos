@@ -273,7 +273,12 @@ export default function PlanView({ version, onChange }) {
                         {t.risk?.p90Finish && t.deadline && <span className="cell-sub">9 in 10 by {formatDateTime(t.risk.p90Finish, tz)}</span>}
                       </td>
                       <td data-label="Risk">
-                        <RiskBadge probability={t.risk?.probabilityLate} unscheduled={!t.fitsInHorizon} />
+                        <RiskBadge
+                          probability={t.risk?.probabilityLate}
+                          unscheduled={!t.fitsInHorizon}
+                          hasDeadline={Boolean(t.deadline)}
+                          unknown={t.risk?.probabilityUnknown ?? 0}
+                        />
                       </td>
                     </tr>
                   ))}
