@@ -42,7 +42,7 @@ function mockFetch(routes) {
 describe('TaskCard', () => {
   it('offers the actions the status rules allow', () => {
     const { rerender } = render(<TaskCard task={task()} titles={new Map()} blockedBy={[]} {...handlers} />);
-    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark started' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark done' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reopen' })).not.toBeInTheDocument();
 

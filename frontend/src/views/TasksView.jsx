@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
+import Icon from '../components/Icon.jsx';
 import Notice from '../components/Notice.jsx';
 import TaskCard from '../components/TaskCard.jsx';
 import TaskForm from '../components/TaskForm.jsx';
@@ -13,6 +14,7 @@ export default function TasksView({ version, onChange }) {
   const [filter, setFilter] = useState('All');
   const [category, setCategory] = useState('');
   const [editing, setEditing] = useState(null);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -71,11 +73,29 @@ export default function TasksView({ version, onChange }) {
       <Notice error={error} onDismiss={() => setError('')} />
 
       <div className="tasks-layout">
-        <aside className="panel add-panel" aria-labelledby="add-task-heading">
+        <button
+          type="button"
+          className="btn btn-primary add-toggle"
+          aria-expanded={adding}
+          aria-controls="add-task-panel"
+          onClick={() => setAdding((v) => !v)}
+        >
+          <Icon name={adding ? 'cross' : 'plus'} size={14} />
+          {adding ? 'Close the form' : 'Add a task'}
+        </button>
+        <aside id="add-task-panel" className={`panel add-panel${adding ? '' : ' is-folded'}`} aria-labelledby="add-task-heading">
           <h2 id="add-task-heading" className="panel-title">
             Add a task
           </h2>
-          <TaskForm candidates={candidatesFor(null)} categories={categories} onSubmit={(fields) => run(() => api.createTask(fields))} />
+          <TaskForm
+            candidates={candidatesFor(null)}
+            categories={categories}
+            onSubmit={async (fields) => {
+              const ok = await run(() => api.createTask(fields));
+              if (ok) setAdding(false);
+              return ok;
+            }}
+          />
         </aside>
 
         <div className="tasks-main">

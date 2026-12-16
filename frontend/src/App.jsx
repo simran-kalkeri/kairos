@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
 import { CategoryContext, assignSlots } from './categories.js';
+import DemoBar from './components/DemoBar.jsx';
 import Header from './components/Header.jsx';
 import InsightsView from './views/InsightsView.jsx';
 import PlanView from './views/PlanView.jsx';
 import SettingsView from './views/SettingsView.jsx';
 import TasksView from './views/TasksView.jsx';
+
+// The GitHub Pages build runs on sample data in the browser (vite --mode demo).
+const DEMO = import.meta.env.MODE === 'demo';
 
 export const VIEWS = [
   { id: 'plan', label: 'Plan', icon: 'plan' },
@@ -58,6 +62,7 @@ export default function App() {
         </a>
         <Header views={VIEWS} current={view} timer={timer} onStopTimer={stopTimer} />
         <main id="main" className="main" tabIndex={-1}>
+          {DEMO && <DemoBar onReset={changed} />}
           {view === 'plan' && <PlanView version={version} onChange={changed} />}
           {view === 'tasks' && <TasksView version={version} onChange={changed} />}
           {view === 'insights' && <InsightsView version={version} />}

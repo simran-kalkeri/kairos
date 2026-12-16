@@ -383,6 +383,33 @@ textarea {
   outline: none;
 }
 
+/* Only in the GitHub Pages demo. */
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 28px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.demo-bar p {
+  max-width: 68ch;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .view {
   display: grid;
   gap: 24px;
@@ -961,10 +988,13 @@ input[type='checkbox'] {
 }
 
 .tt-block-title {
+  display: -webkit-box;
   overflow: hidden;
   font-weight: 650;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 1);
+  line-clamp: var(--lines, 1);
 }
 
 .tt-order {
@@ -1282,6 +1312,11 @@ input[type='checkbox'] {
 .add-panel {
   position: sticky;
   top: 24px;
+}
+
+/* On wide screens the form is always there; narrow screens fold it away. */
+.add-toggle {
+  display: none;
 }
 
 .add-panel .task-form {
@@ -1820,6 +1855,15 @@ input[type='checkbox'] {
 
   .add-panel {
     position: static;
+  }
+
+  .add-toggle {
+    display: inline-flex;
+    justify-self: start;
+  }
+
+  .add-panel.is-folded {
+    display: none;
   }
 
   .add-panel .task-form {

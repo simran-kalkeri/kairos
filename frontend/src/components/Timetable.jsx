@@ -2,7 +2,12 @@ import { useCategoryClass } from '../categories.js';
 import { dayKey, formatTime, minuteOfDay, riskLevel } from '../format.js';
 import Icon from './Icon.jsx';
 
-const HOUR_PX = 42;
+// Hour height adapts so a week fits in about 620 px: a few evening hours get
+// room for titles and times, a long day still fits on screen.
+const GRID_PX = 620;
+const MIN_HOUR_PX = 44;
+const MAX_HOUR_PX = 72;
+const LINE_PX = 15;
 const DAY_MS = 86_400_000;
 
 /** The calendar days covered by the plan, in order, as { key, at }. */
@@ -48,6 +53,7 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
   lo = Math.floor(lo / 60) * 60;
   hi = Math.ceil(hi / 60) * 60;
   const span = hi - lo;
+  const HOUR_PX = Math.round(Math.min(MAX_HOUR_PX, Math.max(MIN_HOUR_PX, GRID_PX / (span / 60))));
   const y = (minute) => ((Math.min(Math.max(minute, lo), hi) - lo) / 60) * HOUR_PX;
   const hours = Array.from({ length: span / 60 + 1 }, (_, i) => lo + i * 60);
   const today = dayKey(now, timeZone);
@@ -91,11 +97,16 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
                   // 1px inset each side leaves a visible gap between back-to-back blocks.
                   const height = Math.max(y(endMinute(b.start, b.end, timeZone)) - top - 2, 16);
                   const state = activeTask ? (activeTask === b.taskId ? ' is-active' : ' is-dimmed') : '';
+                  // The title gets the lines first; the time shows once two title
+                  // lines and the time all fit (it's also in the tooltip and the table).
+                  const fit = Math.max(1, Math.floor((height - 10) / LINE_PX));
+                  const showTime = fit >= 3;
+                  const lines = showTime ? fit - 1 : fit;
                   return (
                     <div
                       key={`${b.taskId}-${b.start}`}
-                      className={`tt-block ${catClass(task?.category)}${height < 40 ? ' is-short' : ''}${state}`}
-                      style={{ top: top + 1, height }}
+                      className={`tt-block ${catClass(task?.category)}${fit > 1 ? '' : ' is-short'}${state}`}
+                      style={{ top: top + 1, height, '--lines': lines }}
                       title={`${b.title}, ${formatTime(b.start, timeZone)}–${formatTime(b.end, timeZone)}`}
                       onMouseEnter={() => onActivate(b.taskId)}
                       onMouseLeave={() => onActivate(null)}
@@ -104,7 +115,7 @@ export default function Timetable({ days, freeIntervals, blocks, tasks, timeZone
                         <span className="tt-order">{task?.order}</span>
                         {b.title}
                       </span>
-                      {height >= 40 && (
+                      {showTime && (
                         <span className="tt-block-time">
                           {formatTime(b.start, timeZone)}–{formatTime(b.end, timeZone)}
                         </span>

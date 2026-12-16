@@ -2,9 +2,12 @@
 
 **A planner that learns how long your work really takes.** You give Kairos your tasks with your own time estimates, deadlines and dependencies, plus the hours you're free each week. It times your work, learns how far off your estimates usually are for each kind of task, plans the corrected work into your free time, and tells you which deadlines are at risk before it's too late.
 
+**[Try the live demo](https://simran-kalkeri.github.io/kairos/)**: the whole app on a sample student's week, running in your browser. Nothing is sent anywhere, and your changes stay on your device.
+
 Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every number it shows comes from a formula you can check, and the core is covered by tests.
 
 [![CI](https://github.com/simran-kalkeri/kairos/actions/workflows/ci.yml/badge.svg)](https://github.com/simran-kalkeri/kairos/actions/workflows/ci.yml)
+[![Demo site](https://github.com/simran-kalkeri/kairos/actions/workflows/pages.yml/badge.svg)](https://simran-kalkeri.github.io/kairos/)
 ![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
@@ -118,7 +121,9 @@ CI reruns this and fails if the committed results change.
 ## Project structure
 
 ```
-├── .github/workflows/ci.yml     # tests, evaluation check, builds, Docker images
+├── .github/workflows/
+│   ├── ci.yml                   # tests, evaluation check, builds, Docker images
+│   └── pages.yml                # builds and publishes the in-browser demo
 ├── docker-compose.yml           # mongo + backend (5000) + frontend (8080)
 ├── docs/design.md               # model, formulas and rules
 ├── results/                     # synthetic evaluation output
@@ -144,6 +149,8 @@ CI reruns this and fails if the committed results change.
     └── src/
         ├── views/               # Plan, Tasks, Insights, Settings
         ├── components/          # task form and card, charts, risk badge
+        ├── http-api.js          # talks to the API
+        ├── demo/                # the same API in the browser, for the demo site
         └── test/
 ```
 
@@ -172,6 +179,19 @@ npm run dev                 # http://localhost:5173
 ```
 
 `npm run seed:sample` only runs on an empty database, unless you pass `-- --reset`, which deletes all tasks first. The sample history is generated, not real.
+
+### The demo, without a server
+
+The [live demo](https://simran-kalkeri.github.io/kairos/) is the same frontend built in demo mode. `frontend/src/demo/api.js` answers the app's API calls in the browser: it runs the backend's own planning engine (`backend/src/engine`, bundled in), keeps the API's rules for tasks, the timer and settings, and stores the data in `localStorage`. It starts from generated sample data in your own timezone.
+
+```bash
+cd frontend
+npm install
+npm run dev:demo            # http://localhost:5173/kairos/
+npm run build:demo          # static files in dist/, served under /kairos/
+```
+
+The normal build doesn't include any of the demo code.
 
 ### With Docker Compose
 
@@ -216,10 +236,10 @@ Status codes: `400` for invalid input or a malformed id, `404` for a missing tas
 
 ```bash
 cd backend && npm test    # 37 engine tests + 22 API tests against an in-memory MongoDB
-cd frontend && npm test   # 13 tests: status rules in the UI, creating tasks, error messages, timetable helpers, category colours
+cd frontend && npm test   # 20 tests: status rules in the UI, creating tasks, error messages, timetable helpers, category colours, the demo's in-browser API
 ```
 
-CI runs both suites, checks that `npm run evaluate` reproduces the committed results, builds the frontend and builds the Docker images.
+CI runs both suites, checks that `npm run evaluate` reproduces the committed results, builds the frontend and builds the Docker images. The demo site is built and published by a separate workflow.
 
 ## Limitations
 

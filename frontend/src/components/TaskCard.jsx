@@ -5,7 +5,7 @@ import Icon from './Icon.jsx';
 
 // Mirrors the backend's status rules (backend/src/services/tasks.js).
 const ACTIONS = {
-  Open: [{ to: 'In Progress', label: 'Start' }, { to: 'Done', label: 'Mark done' }],
+  Open: [{ to: 'In Progress', label: 'Mark started' }, { to: 'Done', label: 'Mark done' }],
   'In Progress': [{ to: 'Open', label: 'Pause' }, { to: 'Done', label: 'Mark done' }],
   Done: [{ to: 'Open', label: 'Reopen' }],
 };
