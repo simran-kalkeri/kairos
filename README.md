@@ -2,7 +2,7 @@
 
 **A planner that learns how long your work really takes.** You give Kairos your tasks with your own time estimates, deadlines and dependencies, plus the hours you're free each week. It times your work, learns how far off your estimates usually are for each kind of task, plans the corrected work into your free time, and tells you which deadlines are at risk before it's too late.
 
-**[Try the live demo](https://simran-kalkeri.github.io/kairos/)**: the whole app on a sample student's week, running in your browser. Nothing is sent anywhere, and your changes stay on your device.
+**[Project site](https://simran-kalkeri.github.io/kairos/)** · **[Try the live demo](https://simran-kalkeri.github.io/kairos/app/)**: the whole app on a sample student's week, running in your browser. Nothing is sent anywhere, and your changes stay on your device.
 
 Kairos uses no LLM. It runs on statistics and scheduling algorithms, so every number it shows comes from a formula you can check, and the core is covered by tests.
 
@@ -123,9 +123,10 @@ CI reruns this and fails if the committed results change.
 ```
 ├── .github/workflows/
 │   ├── ci.yml                   # tests, evaluation check, builds, Docker images
-│   └── pages.yml                # builds and publishes the in-browser demo
+│   └── pages.yml                # publishes the project site and the in-browser demo
 ├── docker-compose.yml           # mongo + backend (5000) + frontend (8080)
 ├── docs/design.md               # model, formulas and rules
+├── site/                        # project site on GitHub Pages
 ├── results/                     # synthetic evaluation output
 ├── backend/
 │   ├── src/
@@ -182,16 +183,18 @@ npm run dev                 # http://localhost:5173
 
 ### The demo, without a server
 
-The [live demo](https://simran-kalkeri.github.io/kairos/) is the same frontend built in demo mode. `frontend/src/demo/api.js` answers the app's API calls in the browser: it runs the backend's own planning engine (`backend/src/engine`, bundled in), keeps the API's rules for tasks, the timer and settings, and stores the data in `localStorage`. It starts from generated sample data in your own timezone.
+The [live demo](https://simran-kalkeri.github.io/kairos/app/) is the same frontend built in demo mode. `frontend/src/demo/api.js` answers the app's API calls in the browser: it runs the backend's own planning engine (`backend/src/engine`, bundled in), keeps the API's rules for tasks, the timer and settings, and stores the data in `localStorage`. It starts from generated sample data in your own timezone.
 
 ```bash
 cd frontend
 npm install
-npm run dev:demo            # http://localhost:5173/kairos/
-npm run build:demo          # static files in dist/, served under /kairos/
+npm run dev:demo            # http://localhost:5173/kairos/app/
+npm run build:demo          # static files in dist/, served under /kairos/app/
 ```
 
 The normal build doesn't include any of the demo code.
+
+The [project site](https://simran-kalkeri.github.io/kairos/) is the static page in `site/`. Its sample week is planned by the real engine: `node scripts/site-data.mjs` (in `frontend/`) writes `site/assets/data.js`, and the Pages workflow reruns it on every deploy.
 
 ### With Docker Compose
 

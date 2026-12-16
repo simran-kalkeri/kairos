@@ -71,7 +71,10 @@ export function sampleState(now, timeZone) {
     const estimate = [20, 30, 45, 60, 90, 120][Math.floor(rng() * 6)];
     const actual = Math.max(5, Math.round(estimate * Math.exp(bias + 0.25 * normal(rng))));
     const finishedAt = now - (28 - i) * DAY + Math.floor(rng() * 6) * 3_600_000;
-    const title = titles[used[category] % titles.length];
+    // Same draws as the backend's seed script, so the history matches it; the
+    // title skips ahead to one this category hasn't used yet.
+    const pick = Math.floor(rng() * titles.length);
+    const title = titles[(pick + used[category]) % titles.length];
     used[category] += 1;
     const task = add({ title, category, estimateMinutes: estimate, status: 'Done', completedAt: finishedAt }, finishedAt - actual * MIN - DAY);
     sessions.push({ id: `s${sessions.length + 1}`, task: task.id, start: finishedAt - actual * MIN, end: finishedAt, source: 'timer' });

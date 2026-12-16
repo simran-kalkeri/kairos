@@ -30,6 +30,9 @@ export default function DemoBar({ onReset }) {
         <button type="button" className="btn" onClick={reset} disabled={busy}>
           Reset sample data
         </button>
+        <a className="btn" href="../">
+          About Kairos
+        </a>
         <a className="btn" href={REPO}>
           Code on GitHub
         </a>

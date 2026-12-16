@@ -4,12 +4,13 @@ import { defineConfig } from 'vite';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-// `--mode demo` builds the version on GitHub Pages: no server, the backend's
-// planning engine runs in the browser and the data lives in localStorage.
+// `--mode demo` builds the version on GitHub Pages (at /kairos/app/, under the
+// project site in site/): no server, the backend's planning engine runs in the
+// browser and the data lives in localStorage.
 export default defineConfig(({ mode }) => {
   const demo = mode === 'demo';
   return {
-    base: demo ? '/kairos/' : '/',
+    base: demo ? '/kairos/app/' : '/',
     plugins: [react()],
     resolve: {
       alias: {

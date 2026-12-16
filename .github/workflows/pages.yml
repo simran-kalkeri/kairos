@@ -1,11 +1,14 @@
 name: Demo site
 
-# Builds the in-browser demo (frontend in demo mode, the backend's engine
-# bundled in, sample data in localStorage) and publishes it to GitHub Pages.
+# Publishes the project site (site/) to GitHub Pages, with the in-browser demo
+# under app/: the frontend in demo mode, the backend's engine bundled in and
+# sample data in localStorage. The site's sample week is regenerated from the
+# engine on every build.
 on:
   push:
     branches: [main]
     paths:
+      - site/**
       - frontend/**
       - backend/src/engine/**
       - .github/workflows/pages.yml
@@ -36,10 +39,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:demo
+      - name: Regenerate the site's sample week from the engine
+        run: node scripts/site-data.mjs
+      - name: Put the site and the demo together
+        run: |
+          mkdir -p ../_site
+          cp -r ../site/. ../_site/
+          cp -r dist ../_site/app
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: frontend/dist
+          path: _site
 
   deploy:
     needs: build
