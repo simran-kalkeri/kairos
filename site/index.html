@@ -3,15 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kairos: plan your week at the pace you actually work</title>
-<meta name="description" content="Kairos learns how far off your time estimates usually are, fits the corrected work into your free time and warns you about deadlines at risk. Try it in your browser.">
-<link rel="icon" href="assets/favicon.svg?v=1" type="image/svg+xml">
+<title>Kairos: plan the week at the pace you really work</title>
+<meta name="description" content="Work is like dough: it rises. Kairos learns how much longer each kind of work takes you than you guess, and plans your week around it.">
+<link rel="icon" href="assets/favicon.svg?v=8" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=1">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Hanken+Grotesk:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=8">
 <script>
-  // Same theme key as the app, so the choice carries over to the demo.
   (function () {
     var t = null;
     try { t = localStorage.getItem("kairos-theme"); } catch (e) {}
@@ -19,157 +18,98 @@
     document.documentElement.dataset.theme = t;
   })();
 </script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <a class="brand" href="#main" aria-label="Kairos, back to top">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/>
-      <path d="M16 9v7l5 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="24.5" cy="7.5" r="3.5" class="dot"/>
-    </svg>
-    <span>Kairos</span>
-  </a>
-  <nav aria-label="Sections">
-    <a href="#week">The week</a>
-    <a href="#how">How it plans</a>
-    <a href="#results">Results</a>
-    <a href="#limits">Limits</a>
-    <a href="https://github.com/simran-kalkeri/kairos">GitHub</a>
-  </nav>
-  <button class="theme" type="button" data-theme-toggle aria-label="Switch to dark theme">
-    <svg viewBox="0 0 24 24" aria-hidden="true" class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>
-    <svg viewBox="0 0 24 24" aria-hidden="true" class="moon"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
-  </button>
-  <a class="btn btn-primary top-cta" href="app/">Open the demo</a>
-</header>
-
 <main id="main">
-  <section class="hero" aria-labelledby="hero-title">
-    <h1 id="hero-title">Plan the week at the pace you actually work.</h1>
-    <div class="hero-side">
-      <p class="lede">Kairos learns how far off your time estimates usually are, for each kind of work. It fits the corrected work into your free time and tells you which deadlines are at risk while there is still time to act. No LLM: statistics and a scheduler you can check.</p>
-      <p class="actions">
-        <a class="btn btn-primary" href="app/">Open the live demo</a>
-        <a class="btn" href="https://github.com/simran-kalkeri/kairos">Read the code</a>
-      </p>
-      <p class="fine">The demo is the full app running in your browser on a sample week. Nothing you type leaves your device.</p>
+
+<section class="shop" aria-labelledby="title">
+  <header class="top">
+    <a class="brand" href="#main">Kairos</a>
+    <nav aria-label="Links">
+      <a href="#guessing">Try a guess</a>
+      <a href="#results">Results</a>
+      <a href="https://github.com/simran-kalkeri/kairos">GitHub</a>
+    </nav>
+    <button class="blind" type="button" id="theme" aria-label="Close the shutters"><i></i></button>
+  </header>
+  <div class="sign">
+    <h1 id="title">Work is like dough. It rises.</h1>
+    <div>
+      <p>Kairos learns how much longer each kind of work takes you than you think, then plans your week around it. No chatbot, just counting.</p>
+      <a class="go" href="app/">Open the planner</a>
     </div>
-  </section>
-
-  <section class="week" id="week" aria-labelledby="week-title">
-    <div class="week-head">
-      <h2 id="week-title">One student&rsquo;s Wednesday to Sunday</h2>
-      <div class="switch" role="group" aria-label="Plan the week">
-        <button type="button" data-mode="estimated" aria-pressed="true">At their own estimates</button>
-        <button type="button" data-mode="learned" aria-pressed="false">At their real pace</button>
-      </div>
+  </div>
+  <div class="till">
+    <div class="pair" role="group" aria-label="Show the week">
+      <button type="button" data-mode="guess" aria-pressed="true">What they guessed</button>
+      <button type="button" data-mode="real" aria-pressed="false">What it really takes</button>
     </div>
-    <p class="summary" data-summary aria-live="polite"></p>
+    <p id="told" aria-live="polite"></p>
+  </div>
+  <div class="shelf" id="shelf">
+    <canvas id="week" aria-hidden="true"></canvas>
+    <div id="cards"></div>
+  </div>
+</section>
 
-    <div class="board">
-      <figure class="grid-wrap">
-        <div class="grid" data-grid aria-hidden="true"></div>
-        <div class="grid-legend" data-legend aria-hidden="true"></div>
-      </figure>
-      <ol class="queue" data-queue aria-label="The planned order"></ol>
-    </div>
-    <p class="note">Sample data, generated with a made-up bias per kind of work: 28 finished tasks with logged time and 7 open ones, the same week the demo starts from. Both plans come from the real planning engine, with free time on weekday evenings and weekend afternoons. Risk is the share of 2,000 simulated weeks in which a task missed its deadline. Generated by <a href="https://github.com/simran-kalkeri/kairos/blob/main/frontend/scripts/site-data.mjs"><code>frontend/scripts/site-data.mjs</code></a>.</p>
-  </section>
+<section class="guessing" id="guessing" aria-labelledby="guess-title">
+  <h2 id="guess-title">Go on, guess</h2>
+  <div class="kinds" role="group" aria-label="Kind of work">
+    <button type="button" data-kind="assignment" aria-pressed="true"><img alt="">Assignment</button>
+    <button type="button" data-kind="coding" aria-pressed="false"><img alt="">Coding</button>
+    <button type="button" data-kind="reading" aria-pressed="false"><img alt="">Reading</button>
+    <button type="button" data-kind="lab" aria-pressed="false"><img alt="">Lab work</button>
+  </div>
+  <div class="versus">
+    <p>You say <b id="say"></b></p>
+    <p>More like <b id="takes"></b></p>
+  </div>
+  <div class="oneshelf" id="oneshelf"><div class="mark" id="mark"><span>Your guess</span></div><canvas id="one" aria-hidden="true"></canvas></div>
+  <input type="range" id="mins" min="20" max="180" step="5" value="90" aria-label="Your guess in minutes">
+  <p class="why" id="why"></p>
+</section>
 
-  <section class="how" id="how" aria-labelledby="how-title">
-    <h2 id="how-title">How it plans</h2>
-    <ol class="steps">
-      <li>
-        <h3>Learn the pace</h3>
-        <p>For every finished task, Kairos takes the log of actual time over estimated time. Each kind of work gets its own average, pulled towards the overall one until there is enough history, so one odd task can&rsquo;t swing it and a new category starts from the overall pace.</p>
-        <div class="pace" data-pace aria-label="What Kairos learned from this student"></div>
-        <p class="src"><a href="https://github.com/simran-kalkeri/kairos/blob/main/backend/src/engine/estimation.js"><code>estimation.js</code></a></p>
-      </li>
-      <li>
-        <h3>Fit the work into free time</h3>
-        <p>Earliest deadline first, where a task&rsquo;s deadline is moved earlier if work waiting on it needs time after it. Without a minimum block that order has the smallest possible maximum lateness for one person (Lawler, 1973). A local search then moves single tasks to fill short gaps and cut the number of late tasks, and only keeps strict improvements.</p>
-        <p class="src"><a href="https://github.com/simran-kalkeri/kairos/blob/main/backend/src/engine/scheduler.js"><code>scheduler.js</code></a></p>
-      </li>
-      <li>
-        <h3>Play the week 2,000 times</h3>
-        <p>Each run draws every task&rsquo;s real length from the student&rsquo;s own spread of errors and works through the plan in their free time. The share of runs in which a task misses its deadline is its risk; the time by which it is done in 9 runs out of 10 is shown next to the plan.</p>
-        <p class="src"><a href="https://github.com/simran-kalkeri/kairos/blob/main/backend/src/engine/risk.js"><code>risk.js</code></a></p>
-      </li>
-    </ol>
-  </section>
+<section class="weeks" aria-labelledby="weeks-title">
+  <div class="batch" id="batch" role="img" aria-label="One hundred buns, a few of them burnt"></div>
+  <div>
+    <h2 id="weeks-title">Then it bakes the week 2,000 times</h2>
+    <p>Some days go worse than usual. So Kairos replays the plan with good days and bad ones, and counts how often something burns.</p>
+    <p>For the report, that's about <b id="burnt">9</b> weeks in every 100. You find out on Wednesday, not on Friday night.</p>
+    <p class="small">The student and their week are made-up sample data. The plan and the counts come from the real engine.</p>
+  </div>
+</section>
 
-  <section class="results" id="results" aria-labelledby="results-title">
-    <h2 id="results-title">Results</h2>
-    <div class="result">
-      <h3>The scheduler, checked against brute force</h3>
-      <p>Random instances of 2 to 6 tasks with dependencies, deadlines and free-time windows, compared with the best of every valid order. On maximum lateness with no minimum block, Kairos matched the optimum in all 500 instances. On the full comparison (tasks that don&rsquo;t fit, maximum lateness, number of late tasks, total lateness):</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">Plans that match the best order</th><th scope="col">Deadline order alone</th><th scope="col">With the local search</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">No minimum block, 297 instances</th><td>273 (91.9%)</td><td><strong>296 (99.7%)</strong></td></tr>
-            <tr><th scope="row">25-minute minimum block, 298 instances</th><td>272 (91.3%)</td><td><strong>297 (99.7%)</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="src">The local search was never worse. Source: <a href="https://github.com/simran-kalkeri/kairos/blob/main/backend/tests/scheduler.test.js"><code>scheduler.test.js</code></a></p>
-    </div>
+<section class="results" id="results" aria-labelledby="results-title">
+  <div class="txt">
+    <h2 id="results-title">Is it any good?</h2>
+    <p>No real people have used it yet. These come from 300 simulated ones, with 60 jobs each and bad habits that change over time.</p>
+  </div>
+  <div class="charts">
+    <figure><figcaption><b>Guesses that land close</b><span>Within a quarter of the real time. Longer is better.</span></figcaption><div id="near"></div></figure>
+    <figure><figcaption><b>Wrong about being late</b><span>Average squared miss on 4,800 deadlines (the Brier score). Shorter is better.</span></figcaption><div id="wrong"></div></figure>
+  </div>
+  <p class="order"><b>296 out of 297</b><span>small test weeks got the best possible order, checked against every order there is. Going by deadline alone got 273.</span></p>
+</section>
 
-    <div class="result">
-      <h3>Estimates and risk, on simulated users</h3>
-      <p>These are <strong>simulated users, not real people</strong>: 300 of them with 60 tasks each, biases that differ by kind of work and drift over time, heavy-tailed noise and estimates rounded to 5 minutes. Each task is predicted from the tasks before it only.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">18,000 predictions</th><th scope="col">Median error</th><th scope="col">Within 25% of the actual time</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">The raw estimate</th><td>&times;1.49</td><td>30.6%</td></tr>
-            <tr><th scope="row">One overall multiplier</th><td>&times;1.36</td><td>38.1%</td></tr>
-            <tr><th scope="row">Kairos</th><td><strong>&times;1.31</strong></td><td><strong>42.2%</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">4,800 deadline forecasts (48.4% were late)</th><th scope="col">Brier score, lower is better</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">A plain plan from raw estimates</th><td>0.419</td></tr>
-            <tr><th scope="row">The same simulation without learning</th><td>0.236</td></tr>
-            <tr><th scope="row">Kairos</th><td><strong>0.140</strong></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="src">Kairos&rsquo;s 80% range for a task&rsquo;s length held the actual time 78.6&ndash;82.1% of the time. CI reruns the evaluation and fails if these numbers change. Full tables: <a href="https://github.com/simran-kalkeri/kairos/blob/main/results/evaluation.md"><code>results/evaluation.md</code></a></p>
-    </div>
-  </section>
-
-  <section class="limits" id="limits" aria-labelledby="limits-title">
-    <h2 id="limits-title">Limits</h2>
-    <ul>
-      <li><strong>No real users yet.</strong> The estimate and risk results come from simulated users. They show the method works on data that behaves like real estimation errors, not that it works for any particular person.</li>
-      <li><strong>One person, no login.</strong> Kairos is meant to run locally or on a private server.</li>
-      <li><strong>The risk simulation keeps the planned order.</strong> It doesn&rsquo;t re-plan halfway through a simulated week, or apply the minimum block length, so it can differ from what re-planning would achieve.</li>
-      <li><strong>The plan is not always the best order.</strong> The local search found it in 99.7% of the test instances, not all of them.</li>
-      <li><strong>Free-time windows can&rsquo;t cross midnight.</strong> Split them in two.</li>
-    </ul>
-  </section>
-
-  <section class="run" id="run" aria-labelledby="run-title">
-    <h2 id="run-title">Run it yourself</h2>
-    <p>With Docker, from a clone of the repository; then open <code>http://localhost:8080</code>:</p>
-    <pre><code>git clone https://github.com/simran-kalkeri/kairos.git
+<section class="run" aria-labelledby="run-title">
+  <div>
+    <h2 id="run-title">Take it home</h2>
+    <p>The planner runs in your browser and keeps what you type there. Or run the whole thing yourself with Docker.</p>
+    <p class="two"><a class="go" href="app/">Open the planner</a> <a href="https://github.com/simran-kalkeri/kairos">Read the code</a></p>
+  </div>
+  <div class="bag">
+    <pre id="cmd">git clone https://github.com/simran-kalkeri/kairos.git
 cd kairos
-docker compose up --build</code></pre>
-    <p>Or run the API and the web app with Node.js and your own MongoDB, as the <a href="https://github.com/simran-kalkeri/kairos#running-it">README</a> describes. Express 5, Mongoose 8, React 19 and Vite; the planning engine is plain JavaScript with no database code.</p>
-  </section>
+docker compose up --build</pre>
+    <button type="button" id="copy">Copy</button>
+  </div>
+</section>
+
+<footer><p>By <a href="https://github.com/simran-kalkeri">Simran Kalkeri</a>. All the numbers are in <a href="https://github.com/simran-kalkeri/kairos/blob/main/results/evaluation.md">the evaluation</a>, and <a href="https://github.com/simran-kalkeri/kairos/blob/main/docs/design.md">the design notes</a> explain the sums.</p></footer>
 </main>
-
-<footer class="foot">
-  <p>Kairos by Simran Kalkeri. <a href="https://github.com/simran-kalkeri/kairos">Source on GitHub</a>.</p>
-</footer>
-
 <script src="assets/data.js?v=1"></script>
-<script src="assets/app.js?v=1"></script>
+<script type="module" src="assets/app.js?v=8"></script>
 </body>
 </html>

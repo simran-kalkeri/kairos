@@ -1,293 +1,146 @@
-// Draws the sample week from data.js (made by the real engine) and switches
-// between the plan at the student's own estimates and at their learned pace.
-(function () {
-  "use strict";
-  var D = window.KAIROS;
-  var root = document.documentElement;
+/* Kairos site. The week comes from data.js, made by the real planning engine
+   (frontend/scripts/site-data.mjs). Result figures are from results/evaluation.md. */
+const D = window.KAIROS, root = document.documentElement, $ = (id) => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DAYS = { Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
+const BREAD = { assignment: "loaf", coding: "plait", lab: "baguette", reading: "croissant", admin: "iced" };
+const NAME = { t29: "Lab readings", t30: "Lab record", t31: "Report outline", t32: "The report", t33: "Read a chapter", t34: "Portfolio search", t35: "Plan next week" };
+const task = Object.fromEntries(D.tasks.map((t) => [t.id, t]));
 
-  // Theme, shared with the app through the same storage key.
-  var toggle = document.querySelector("[data-theme-toggle]");
-  function label() {
-    toggle.setAttribute("aria-label", root.dataset.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-  }
+const clock = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const when = (p) => `${DAYS[D.week.days[p.day]]} ${clock(p.minute)}`;
+const long = (m) => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} h${r ? ` ${r} min` : ""}` : `${r} min`; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/* ---------- theme, shared with the app ---------- */
+let shelves = null, guess = null;
+function theme(t, save) {
+  root.dataset.theme = t; if (save) try { localStorage.setItem("kairos-theme", t); } catch {}
+  $("theme").setAttribute("aria-label", t === "dark" ? "Open the shutters" : "Close the shutters");
+  shelves?.night(t === "dark"); guess?.night(t === "dark");
+}
+$("theme").addEventListener("click", () => theme(root.dataset.theme === "dark" ? "light" : "dark", true));
+
+/* ---------- the week on six boards, three hours each ---------- */
+const plans = { guess: D.asEstimated, real: D.asLearned };
+const sum = (p) => p.plan.reduce((a, b) => a + b.minutes, 0), end = (p) => p.plan.reduce((a, b) => (!a || b.finish.day * 1440 + b.finish.minute > a.day * 1440 + a.minute ? b.finish : a), null);
+function chunks(p) {
+  const n = {}, many = {}; p.blocks.forEach((b) => { many[b.task] = (many[b.task] || 0) + 1; });
+  return Object.fromEntries(p.blocks.map((b) => { const i = (n[b.task] = (n[b.task] || 0) + 1); return [`${b.task}#${i}`, { ...b, cutL: i > 1, cutR: i < many[b.task], part: many[b.task] > 1 ? i : 0 }]; }));
+}
+const parts = { guess: chunks(plans.guess), real: chunks(plans.real) };
+const ids = [...new Set([...Object.keys(parts.guess), ...Object.keys(parts.real)])];
+const tray = (b) => D.free.findIndex((f) => f.day === b.day && b.from >= f.from && b.to <= f.to);
+let mode = "guess", spots = [], cards = {}, picked = null, G = {};
+
+const stage = $("shelf"), over = $("cards");
+const slots = D.free.map((f) => { const s = el("p", "slot"); s.append(el("b", null, DAYS[D.week.days[f.day]]), el("span", null, `${clock(f.from)} to ${clock(f.to)}`)); over.append(s); return s; });
+const empties = D.free.map(() => { const e = el("p", "empty", "Free"); over.append(e); return e; });
+slots[D.free.findIndex((f) => f.day === task.t32.deadline.day)].lastChild.before(el("em", "due", `Report due ${clock(task.t32.deadline.minute)}`));
+ids.forEach((id) => {
+  const t = id.split("#")[0], b = el("button", "price"); b.type = "button"; b.append(el("b", null, NAME[t]), el("span"));
+  b.addEventListener("click", () => { picked = picked === t ? null : t; tell(); }); over.append(b); cards[id] = b;
+});
+
+function layout() {
+  stage.style.height = ''; const W = stage.clientWidth, cols = W < 760 ? 1 : 3, rows = 6 / cols, side = cols === 1 ? 14 : Math.max(24, W * 0.05), gap = cols === 1 ? 0 : W * 0.022;
+  const tw = (W - side * 2 - gap * (cols - 1)) / cols, ppu = tw / 3.06, need = ppu * 0.98 + 124, rowH = cols === 1 ? need : Math.max(need, Math.min(stage.clientHeight / rows, ppu * 1.3 + 124)), H = Math.max(rowH * rows, cols === 1 ? 0 : stage.clientHeight);
+  G = { W, H, cols, rows, side, gap, tw, ppu, rowH }; stage.style.height = `${H}px`;
+  const k = Math.cos(shelves.tilt), dy = rowH / ppu / k; shelves.clearBoards(); shelves.view(W, H, ppu, 0, 0);
+  spots = D.free.map((f, i) => {
+    const c = i % cols, r = Math.floor(i / cols), x = (side + c * (tw + gap) + tw / 2 - W / 2) / ppu, y = ((rows - 1) / 2 - r) * dy - (rowH / 2 - 88) / ppu / k;
+    shelves.board(x, y, 3.06); return { x, y, f };
+  });
+}
+function place(snap) {
+  const list = plans[mode].plan.map((p) => p.id);
+  ids.forEach((id) => {
+    const b = parts[mode][id], type = BREAD[task[id.split("#")[0]].category]; let to;
+    const order = list.indexOf(id.split("#")[0]), o = { delay: mode === "real" ? order * 0.16 : order * 0.06, time: mode === "real" ? 1.9 : 1.2, snap, cutL: !!b?.cutL, cutR: !!b?.cutR };
+    if (b) { const s = spots[tray(b)], L = (b.to - b.from) / 60; to = { x: s.x - 1.5 + (b.from - s.f.from) / 60 + L / 2 + (b.cutL ? 0.05 : b.cutR ? -0.05 : 0), y: s.y, l: L * (b.part ? 0.91 : 0.965), h: mode === "real" ? 1 : 0.68, bake: mode === "real" ? 1 : 0, yaw: b.cutR ? -0.22 : b.cutL ? 0.22 : 0 }; }
+    else { const near = parts[mode][`${id.split("#")[0]}#1`], s = spots[tray(near)]; to = { x: s.x - 1.5 + (near.to - s.f.from) / 60, y: s.y, l: 0, h: 0.5, bake: mode === "real" ? 1 : 0 }; }
+    shelves.put(id, type, to, o);
+  });
   label();
-  toggle.addEventListener("click", function () {
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    try { localStorage.setItem("kairos-theme", root.dataset.theme); } catch (e) {}
-    label();
+}
+function label() {
+  const put = (e, x, y) => { e.style.left = `${x}px`; e.style.top = `${y}px`; };
+  spots.forEach((s, i) => {
+    const [x0] = shelves.px(s.x - 1.53, s.y), [x1] = shelves.px(s.x + 1.53, s.y), [, yb] = shelves.px(s.x, s.y - 0.05, 0.76), top = yb - G.rowH + 82;
+    put(slots[i], x0, top); slots[i].style.width = `${x1 - x0}px`; put(empties[i], (x0 + x1) / 2, shelves.px(s.x, s.y, 0)[1]); empties[i].hidden = Object.values(parts[mode]).some((b) => tray(b) === i);
   });
-
-  // Category colours: the app's slot rule (frontend/src/categories.js).
-  function hash(text) {
-    var h = 0;
-    for (var i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) >>> 0;
-    return h;
-  }
-  var slots = {};
-  var taken = {};
-  D.tasks.map(function (t) { return t.category; })
-    .concat(Object.keys(D.history.categories))
-    .filter(function (c, i, a) { return a.indexOf(c) === i; })
-    .sort()
-    .forEach(function (c) {
-      var s = hash(c) % 7;
-      while (taken[s]) s = (s + 1) % 7;
-      taken[s] = true;
-      slots[c] = "cat-" + (s + 1);
-    });
-
-  var byId = {};
-  D.tasks.forEach(function (t) { byId[t.id] = t; });
-
-  function hhmm(m) {
-    return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-  }
-  function when(p) { return p ? D.week.days[p.day] + " " + hhmm(p.minute) : "after Sunday"; }
-  function duration(min) {
-    min = Math.round(min);
-    var h = Math.floor(min / 60), m = min % 60;
-    return h ? h + " h" + (m ? " " + m + " min" : "") : m + " min";
-  }
-  function before(a, b) { return (a.day * 1440 + a.minute) - (b.day * 1440 + b.minute); }
-  function risk(p) {
-    if (p === null || p === undefined) return null;
-    if (p < 0.1) return { key: "good", label: "On track" };
-    if (p < 0.4) return { key: "warning", label: "Watch" };
-    if (p < 0.7) return { key: "warning", label: "At risk" };
-    return { key: "critical", label: "Likely late" };
-  }
-  function pct(p) { return p < 0.01 && p > 0 ? "under 1%" : Math.round(p * 100) + "%"; }
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-
-  // Hours shown: those holding free time or work, in whole hours.
-  var lo = Infinity, hi = -Infinity;
-  D.free.concat(D.asEstimated.blocks, D.asLearned.blocks).forEach(function (x) {
-    lo = Math.min(lo, x.from); hi = Math.max(hi, x.to);
+  ids.forEach((id) => {
+    const b = parts[mode][id], c = cards[id]; c.hidden = !b; if (!b) return; const s = spots[tray(b)], t = id.split("#")[0], m = b.to - b.from;
+    const [x0] = shelves.px(s.x - 1.5 + (b.from - s.f.from) / 60, s.y), [x1] = shelves.px(s.x - 1.5 + (b.to - s.f.from) / 60, s.y), [, y] = shelves.px(s.x, s.y - 0.05, 0.76);
+    const w = x1 - x0 - 4; put(c, x0 + 2, y + 5); c.style.width = `${w}px`; c.classList.toggle("thin", w < 64);
+    c.lastChild.textContent = w < 64 ? `${m}m` : `${m} min`; c.setAttribute("aria-label", `${NAME[t]}, ${m} minutes${b.part ? `, part ${b.part}` : ""}`);
+    c.setAttribute("aria-pressed", picked === t);
   });
-  lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
-  var hourPx = function () { return parseFloat(getComputedStyle(root).getPropertyValue("--hour")) || 40; };
-  var y = function (m) { return ((m - lo) / 60) * hourPx(); };
+}
+function tell() {
+  const p = $("told"), g = plans.guess, r = plans.real; ids.forEach((id) => cards[id].setAttribute("aria-pressed", picked === id.split("#")[0]));
+  const b = (t) => el("strong", null, t); p.replaceChildren();
+  if (picked) {
+    const t = task[picked], a = g.plan.find((q) => q.id === picked), z = r.plan.find((q) => q.id === picked);
+    p.append(b(t.title + ". "), t.estimate ? `They guessed ${long(a.minutes)}. At their usual pace it's ${long(z.minutes)}. ` : `They didn't guess, so it gets a typical ${long(plans[mode].plan.find((q) => q.id === picked).minutes)}. `);
+    p.append(`Done ${when(plans[mode].plan.find((q) => q.id === picked).finish)}${t.deadline ? `, due ${when(t.deadline)}` : ""}.`);
+  } else if (mode === "guess") p.append("One student's week: seven jobs, ", b(long(sum(g))), `. All done by ${when(end(g))}, with the weekend free. Nice, if it were true.`);
+  else p.append("Same seven jobs, ", b(long(sum(r))), `. That's ${long(sum(r) - sum(g))} more, and it runs into ${when(end(r))}.`);
+}
+function bake(m, snap) {
+  mode = m; picked = null; document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  stage.classList.toggle("hot", m === "real"); place(snap); tell();
+}
+let touched = false;
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { touched = true; if (shelves) bake(b.dataset.mode); }));
+tell();
 
-  // Grid skeleton.
-  var grid = document.querySelector("[data-grid]");
-  grid.style.setProperty("--hours", (hi - lo) / 60);
-  grid.appendChild(el("div"));
-  D.week.days.forEach(function (d, i) {
-    var h = el("div", "g-head", d);
-    h.appendChild(el("b", null, String(D.week.dates[i])));
-    grid.appendChild(h);
-  });
-  var axis = el("div", "g-axis");
-  grid.appendChild(axis);
-  var cols = D.week.days.map(function () { var c = el("div", "g-col"); grid.appendChild(c); return c; });
-  var layer = el("div", "g-layer");
-  grid.appendChild(layer);
+/* ---------- one guess, one bread ---------- */
+let kind = "assignment", M = null;
+function single(snap) {
+  const g = +$("mins").value, f = D.history.categories[kind].multiplier, real = Math.round(g * f), box = $("oneshelf"), W = box.clientWidth, H = box.clientHeight, span = 4.45, ppu = W / span;
+  $("say").textContent = long(g); $("takes").textContent = long(real);
+  $("why").textContent = real - g > 1 ? `${kind === "reading" ? "Reading" : kind === "coding" ? "Coding" : kind === "lab" ? "Lab work" : "An assignment"} takes this student ${f.toFixed(2)} times as long as they say. Kairos worked that out from ${D.history.categories[kind].n} finished jobs.` : `Lab work is the one thing this student guesses right. Kairos worked that out from ${D.history.categories[kind].n} finished jobs.`;
+  $("mins").setAttribute("aria-valuetext", `${g} minutes guessed, ${real} likely`);
+  document.querySelectorAll("[data-kind]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.kind === kind));
+  if (!guess) return;
+  guess.view(W, H, ppu, 0, (H / 2 - 46) / ppu); guess.clearBoards(); guess.board(0, 0, span - 0.2);
+  const L = real / 60; guess.put("one", BREAD[kind], { x: -span / 2 + 0.1 + L / 2, y: 0, l: L, full: Math.max(0.3, Math.round(L * 5) / 5), h: 1, bake: 1 }, { snap, time: 0.35 });
+  const mark = $("mark"), [x0] = guess.px(-span / 2 + 0.1, 0); mark.style.left = `${x0}px`; mark.style.width = `${g / 60 * ppu}px`;
+}
+$("mins").addEventListener("input", () => single(true));
+document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => { kind = b.dataset.kind; if (guess) guess.drop?.(); single(true); }));
+single();
 
-  function drawStatic() {
-    axis.textContent = "";
-    for (var m = lo; m <= hi; m += 60) {
-      var s = el("span", null, hhmm(m));
-      s.style.top = y(m) + "px";
-      axis.appendChild(s);
-    }
-    cols.forEach(function (c) { c.textContent = ""; });
-    D.free.forEach(function (f) {
-      var b = el("div", "g-free");
-      b.style.top = y(f.from) + "px";
-      b.style.height = y(f.to) - y(f.from) + "px";
-      cols[f.day].appendChild(b);
-    });
-  }
+/* ---------- pictures and bars ---------- */
+const LOAVES = { near: [["Their own guess", 30.6, "30.6%"], ["One correction for everything", 38.1, "38.1%"], ["Kairos", 42.2, "42.2%"]], wrong: [["A plan from their guesses", 0.419, "0.419"], ["Simulation, no learning", 0.236, "0.236"], ["Kairos", 0.14, "0.140"]] };
+Object.entries(LOAVES).forEach(([id, rows]) => {
+  const top = Math.max(...rows.map((r) => r[1]));
+  rows.forEach(([name, v, text]) => { const r = el("div", "bar"); r.append(el("span", "who", name)); const line = el("div", "line"), i = el("img"); i.alt = ""; i.style.width = `${v / top * 80}%`; i.dataset.l = v / top * 6; line.append(i, el("b", null, text)); r.append(line); $(id).append(r); });
+});
+const burnt = Math.round(D.asLearned.plan.find((p) => p.id === "t32").risk * 100), where = new Set(); let z = 7; while (where.size < burnt) { z = (z * 37 + 11) % 100; if (where.has(z)) z++; where.add(z % 100); }
+$("batch").append(...Array.from({ length: 100 }, (_, i) => { const im = el("img", where.has(i) ? "burnt" : ""); im.alt = ""; return im; }));
+$("burnt").textContent = burnt;
 
-  // Every block in either plan gets one element, keyed by task and chunk.
-  var blocks = {};
-  function keyed(list) {
-    var seen = {}, out = {};
-    list.forEach(function (b) {
-      seen[b.task] = (seen[b.task] || 0) + 1;
-      out[b.task + "#" + seen[b.task]] = b;
-    });
-    return out;
-  }
-  var plans = { estimated: D.asEstimated, learned: D.asLearned };
-  var keys = { estimated: keyed(D.asEstimated.blocks), learned: keyed(D.asLearned.blocks) };
-  Object.keys(keys.estimated).concat(Object.keys(keys.learned)).forEach(function (k) {
-    if (blocks[k]) return;
-    var task = byId[k.split("#")[0]];
-    var e = el("div", "g-block " + slots[task.category]);
-    e.appendChild(el("span", "n"));
-    e.appendChild(el("span", "t", task.title));
-    layer.appendChild(e);
-    blocks[k] = e;
-  });
+import("./bread.js?v=8").then((m) => {
+  M = m; shelves = m.createShelves($("week"), { reduced }); guess = m.createShelves($("one"), { reduced });
+  layout(); bake("guess", true); single(true); theme(root.dataset.theme);
+  stage.classList.add("on");
+  let seen = false; new IntersectionObserver((e) => { seen = e[0].isIntersecting; if (seen && !touched && !reduced) setTimeout(() => { if (!touched) { touched = true; bake("real"); } }, 2600); }, { threshold: 0.35 }).observe(stage);
+  if (reduced) bake("real", true);
+  // The still pictures are only needed further down.
+  new IntersectionObserver((e, o) => {
+    if (!e.some((q) => q.isIntersecting)) return; o.disconnect();
+    const good = m.photo("bun", 1.15, 1, 96), bad = m.photo("bun", 1.15, 2, 96); document.querySelectorAll("#batch img").forEach((i) => { i.src = i.className ? bad : good; });
+    document.querySelectorAll(".bar img").forEach((i) => { i.src = m.photo("baguette", +i.dataset.l, 1, 120); }); m.closeStudio();
+    document.querySelectorAll("[data-kind] img").forEach((i) => { i.src = m.photo(BREAD[i.parentNode.dataset.kind], 1.1, 1, 90); }); m.closeStudio();
+  }, { rootMargin: "900px" }).observe($("guessing"));
+  document.fonts.ready.then(() => { layout(); place(true); });
+  let w = innerWidth; addEventListener("resize", () => { if (innerWidth === w) return; w = innerWidth; layout(); place(true); single(true); });
+}).catch((e) => { console.warn(e); stage.classList.add("flat"); });
 
-  var dues = {};
-  D.tasks.forEach(function (t) {
-    if (!t.deadline || t.deadline.day < 0 || t.deadline.day > 4) return;
-    var e = el("div", "g-due");
-    e.appendChild(el("span"));
-    layer.appendChild(e);
-    dues[t.id] = e;
-  });
-  var now = el("div", "g-now");
-  now.appendChild(el("span", null, "Planned at " + hhmm(D.week.now.minute)));
-  layer.appendChild(now);
-
-  // Legend: categories in the week, then free and busy time.
-  var legend = document.querySelector("[data-legend]");
-  D.tasks.map(function (t) { return t.category; })
-    .filter(function (c, i, a) { return a.indexOf(c) === i; })
-    .sort()
-    .forEach(function (c) {
-      var s = el("span", slots[c]);
-      s.appendChild(el("i"));
-      s.appendChild(document.createTextNode(c));
-      legend.appendChild(s);
-    });
-  [["free", "Free"], ["busy", "Not free"]].forEach(function (x) {
-    var s = el("span");
-    s.appendChild(el("i", x[0]));
-    s.appendChild(document.createTextNode(x[1]));
-    legend.appendChild(s);
-  });
-
-  // What Kairos learned, for step 1.
-  var pace = document.querySelector("[data-pace]");
-  var cats = Object.keys(D.history.categories).sort(function (a, b) {
-    return D.history.categories[b].multiplier - D.history.categories[a].multiplier;
-  });
-  var top = Math.max.apply(null, cats.map(function (c) { return D.history.categories[c].multiplier; }));
-  cats.forEach(function (c) {
-    var v = D.history.categories[c];
-    var row = el("div", "pace-row " + slots[c]);
-    row.appendChild(el("span", null, c));
-    var track = el("span", "track");
-    var bar = el("span", "bar");
-    bar.style.width = Math.max(2, ((v.multiplier - 1) / (top - 1)) * 100) + "%";
-    track.appendChild(bar);
-    row.appendChild(track);
-    var val = el("span", "v", v.multiplier.toFixed(2) + "×");
-    val.appendChild(el("small", null, " from " + v.n));
-    row.appendChild(val);
-    row.setAttribute("aria-label", c + ": takes " + v.multiplier.toFixed(2) + " times the estimate, learned from " + v.n + " tasks");
-    pace.appendChild(row);
-  });
-
-  var summary = document.querySelector("[data-summary]");
-  var queue = document.querySelector("[data-queue]");
-  var buttons = document.querySelectorAll("[data-mode]");
-  var mode = "estimated";
-
-  function total(plan) { return plan.plan.reduce(function (a, p) { return a + p.minutes; }, 0); }
-  function last(plan) {
-    return plan.plan.reduce(function (a, p) { return !a || (p.finish && before(p.finish, a) > 0) ? p.finish : a; }, null);
-  }
-
-  function writeSummary() {
-    var e = D.asEstimated, l = D.asLearned;
-    summary.textContent = "";
-    var b = function (t) { summary.appendChild(el("strong", null, t)); };
-    var t = function (s) { summary.appendChild(document.createTextNode(s)); };
-    if (mode === "estimated") {
-      t("Taken at face value, the open work is ");
-      b(duration(total(e)));
-      t(". It is all done by " + when(last(e)) + ", and every deadline looks safe.");
-      return;
-    }
-    var worst = l.plan.filter(function (p) { return p.risk !== null && p.risk !== undefined; })
-      .sort(function (a, c) { return c.risk - a.risk; })[0];
-    t("At the pace Kairos learned from " + D.history.finished + " finished tasks, the same work is ");
-    b(duration(total(l)));
-    t(", " + duration(total(l) - total(e)) + " more, and runs until " + when(last(l)) + ". ");
-    if (worst) {
-      var task = byId[worst.id];
-      var gap = before(task.deadline, worst.finish);
-      t("The " + task.title.toLowerCase() + " now finishes " + when(worst.finish) + ", ");
-      b(duration(gap) + " before it is due");
-      t(", and misses its deadline in " + pct(worst.risk) + " of " + l.runs.toLocaleString("en") + " simulated weeks.");
-    }
-  }
-
-  function writeQueue() {
-    var plan = plans[mode];
-    queue.textContent = "";
-    plan.plan.forEach(function (p) {
-      var task = byId[p.id];
-      var li = el("li", slots[task.category]);
-      li.appendChild(el("span", "n", String(p.order)));
-      var title = el("span", "title", task.title);
-      li.appendChild(title);
-      li.appendChild(el("span", "when", p.finish ? "done " + when(p.finish) : "doesn't fit"));
-      var meta;
-      if (mode === "estimated") {
-        meta = task.estimate ? "Their estimate: " + duration(task.estimate) + "." : "No estimate, so the typical task length: " + duration(p.minutes) + ".";
-      } else {
-        meta = task.estimate
-          ? duration(task.estimate) + " at their " + task.category + " pace of " + task.multiplier.toFixed(2) + "× is " + duration(p.minutes) + "."
-          : "No estimate, so the typical task length: " + duration(p.minutes) + ".";
-        if (p.p90 && task.deadline) meta += " Done by " + when(p.p90) + " in 9 runs out of 10.";
-      }
-      if (task.deadline) meta += " Due " + when(task.deadline) + ".";
-      var line = el("span", "meta", meta);
-      var r = mode === "learned" ? risk(p.risk) : null;
-      if (r) line.appendChild(el("span", "badge " + r.key, p.risk > 0 ? r.label + ", late in " + pct(p.risk) + " of runs" : r.label + ", never late in the runs"));
-      li.appendChild(line);
-      queue.appendChild(li);
-    });
-  }
-
-  function place() {
-    var plan = plans[mode];
-    var order = {};
-    plan.plan.forEach(function (p) { order[p.id] = p; });
-    Object.keys(blocks).forEach(function (k) {
-      var e = blocks[k];
-      var b = keys[mode][k];
-      if (!b) { e.classList.add("is-gone"); return; }
-      e.classList.remove("is-gone");
-      var top = y(b.from) + 1, height = Math.max(y(b.to) - y(b.from) - 2, 14);
-      e.style.setProperty("--day", b.day);
-      e.style.top = top + "px";
-      e.style.height = height + "px";
-      e.querySelector(".n").textContent = order[b.task].order;
-      var t = e.querySelector(".t");
-      // As many title lines as fit; very short blocks show only their number.
-      t.style.display = height < 26 ? "none" : "";
-      e.style.setProperty("--lines", Math.max(1, Math.floor((height - 6) / 14)));
-      t.title = byId[b.task].title;
-    });
-    Object.keys(dues).forEach(function (id) {
-      var task = byId[id], e = dues[id], p = order[id];
-      e.style.setProperty("--day", task.deadline.day);
-      e.style.top = y(Math.min(Math.max(task.deadline.minute, lo), hi)) + "px";
-      var r = mode === "learned" ? risk(p.risk) : null;
-      e.style.setProperty("--due", r ? "var(--" + r.key + ")" : "var(--ink-2)");
-      e.querySelector("span").textContent = "Due " + p.order;
-    });
-    now.style.top = y(D.week.now.minute) + "px";
-    now.style.left = D.week.now.day * 20 + "%";
-  }
-
-  function render() {
-    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === mode)); });
-    writeSummary();
-    writeQueue();
-    place();
-  }
-
-  buttons.forEach(function (b) {
-    b.addEventListener("click", function () { mode = b.dataset.mode; render(); });
-  });
-  var resized;
-  window.addEventListener("resize", function () {
-    clearTimeout(resized);
-    resized = setTimeout(function () { drawStatic(); place(); }, 100);
-  });
-  drawStatic();
-  render();
-})();
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("cmd").textContent); $("copy").textContent = "Copied"; } catch { getSelection().selectAllChildren($("cmd")); $("copy").textContent = "Selected"; }
+  setTimeout(() => ($("copy").textContent = "Copy"), 1600);
+});
+theme(root.dataset.theme);
